@@ -1,0 +1,62 @@
+name: build-api-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      # the image also ships the feature extraction code and the trained model
+      - "packages/hg_features/**"
+      - "ml/artifacts/**"
+      - ".github/workflows/build-api-image.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "api/**"
+      # the image also ships the feature extraction code and the trained model
+      - "packages/hg_features/**"
+      - "ml/artifacts/**"
+      - ".github/workflows/build-api-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-api
+          tags: |
+            type=raw,value=latest
+            type=sha
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          # repo root: the Dockerfile copies api, packages/hg_features and ml/artifacts
+          context: .
+          file: api/Dockerfile
+          # on a PR it only checks that the image builds;
+          # it is pushed to GHCR when merged into main
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

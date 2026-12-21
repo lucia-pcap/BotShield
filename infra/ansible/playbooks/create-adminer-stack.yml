@@ -1,0 +1,33 @@
+
+---
+- name: Deploy Adminer on Server3
+  # Adminer is installed on pti3 and needs privileges to create the stack and its route.
+  hosts: pti3
+  become: true
+
+  # The HTTP access hash comes from the encrypted Vault.
+  vars_files:
+    - ../vault.yml
+
+  vars:
+    stack_name: adminer
+    compose_file: "{{ playbook_dir }}/../../adminer/compose.yaml"
+
+    # Stops the deployment if the hash used by Traefik is missing.
+    required_vault_vars:
+      - vault_adminer_basic_auth
+
+  # Vault is checked first; then the Compose file is copied and started.
+  roles:
+    - check-vault-vars
+    - create-compose-stack
+
+  # The template creates the /adminer route and its authentication in Traefik.
+  post_tasks:
+    - name: Configure Adminer route in private Traefik
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/adminer.yml.j2"
+        dest: /opt/stacks/traefik-private/dynamic/adminer.yml
+        mode: '0600'
+      # Keeps Ansible from printing the hash during the deployment.
+      no_log: true

@@ -1,0 +1,6 @@
+---
+# log out of github container registry
+- name: Log out of GitHub Container Registry
+  community.docker.docker_login:
+    registry_url: ghcr.io
+    state: absent

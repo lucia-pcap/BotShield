@@ -1,0 +1,7 @@
+---
+- name: Uninstall Tailscale
+  hosts:
+    - pti1
+  become: true
+  roles:
+    - uninstall-tailscale

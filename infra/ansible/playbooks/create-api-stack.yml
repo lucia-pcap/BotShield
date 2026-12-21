@@ -1,0 +1,41 @@
+
+---
+- name: Create API stack
+  hosts:
+    - pti1
+  become: true
+  vars_files:
+    - ../vault.yml
+
+  vars:
+    stack_name: api
+    compose_file: "{{ playbook_dir }}/../../../api/compose.yaml"
+
+    required_vault_vars:
+      - vault_ghcr_user
+      - vault_ghcr_password
+      - vault_bs_db_password
+
+  pre_tasks:
+    - name: Create the secrets directory for the API
+      ansible.builtin.file:
+        path: /opt/stacks/api/secrets
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Install the PostgreSQL password
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/api-db-password.j2"
+        dest: /opt/stacks/api/secrets/db_password
+        owner: "10002"
+        group: root
+        mode: "0400"
+      no_log: true
+
+  roles:
+    - check-vault-vars
+    - ghcr-login
+    - create-compose-stack
+    - ghcr-logout

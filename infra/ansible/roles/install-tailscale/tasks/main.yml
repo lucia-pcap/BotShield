@@ -1,0 +1,73 @@
+
+---
+# Checks whether Tailscale is installed on the server
+- name: Check if Tailscale is installed
+  ansible.builtin.command: which tailscale
+  register: tailscale_check       # Stores the command result
+  failed_when: false              # Does not fail if Tailscale is not installed
+  changed_when: false             # The check does not change the server
+
+# Installs Tailscale only if it is not installed
+- name: Install Tailscale
+  ansible.builtin.shell: curl -fsSL https://tailscale.com/install.sh | sh
+  when: tailscale_check.rc != 0   # an rc other than 0 means it was not found
+
+# Starts the tailscaled service and enables it at boot
+- name: Start and enable tailscaled
+  ansible.builtin.systemd:
+    name: tailscaled
+    state: started                # Makes sure the service is running
+    enabled: true                 # Starts it automatically when Ubuntu boots
+
+# Reads the current Tailscale status as JSON
+- name: Check Tailscale status
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_status      # Stores the status information
+  failed_when: false              # Does not stop the playbook if the query fails
+  changed_when: false             # Only reads, changes nothing
+
+# Authenticates the server if Tailscale is not connected
+- name: Authenticate Tailscale
+  when: >
+    tailscale_status.rc != 0 or
+    ((tailscale_status.stdout | default('{}', true) | from_json).BackendState | default('')) != 'Running'
+  # The condition checks whether the query failed or
+  # Tailscale is not in the Running state yet
+  block:
+
+    # Creates a temporary file to store the auth key
+    - name: Create temporary key file
+      ansible.builtin.tempfile:
+        state: file
+        suffix: .tailscale-auth
+      register: ts_key_file       # Stores the temporary file path
+      no_log: true                # Keeps sensitive information out of the logs
+
+    # Writes the auth key to the temporary file
+    - name: Write authentication key securely
+      ansible.builtin.copy:
+        content: "{{ tailscale_auth_key }}"  # Key from Ansible Vault
+        dest: "{{ ts_key_file.path }}"       # Temporary file path
+        mode: '0600'                         # Only the owner can read and write it
+      no_log: true
+
+    # Connects and authenticates the server on the Tailscale network
+    - name: Connect to Tailscale
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - up
+          - "--auth-key=file:{{ ts_key_file.path }}"
+      no_log: true                # Keeps the key out of the logs
+
+  # Runs even if a task of the previous block fails
+  always:
+
+    # Deletes the temporary file that held the key
+    - name: Delete temporary authentication key
+      ansible.builtin.file:
+        path: "{{ ts_key_file.path }}"
+        state: absent
+      when: ts_key_file is defined
+      no_log: true
+

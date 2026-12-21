@@ -1,0 +1,86 @@
+---
+# Prepares HTTPS and the package download from the Docker repository.
+- name: Install prerequisite packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Apt stores here the key it uses to verify the Docker packages.
+- name: Ensure /etc/apt/keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+# The official key lets Apt check the repository signature.
+- name: Download Docker official GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: '0644'
+    force: false
+    timeout: 30
+  register: docker_gpg_download
+  until: docker_gpg_download is not failed
+  retries: 5
+  delay: 3
+
+# The architecture limits the repository to the packages compatible with the host.
+- name: Get dpkg architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: dpkg_arch
+  changed_when: false
+
+# Generates the .sources file with the detected Ubuntu version and architecture.
+- name: Add Docker repository to Apt sources
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.sources
+    mode: '0644'
+    content: |
+      Types: deb
+      URIs: https://download.docker.com/linux/ubuntu
+      Suites: {{ ansible_facts['distribution_release'] }}
+      Components: stable
+      Architectures: {{ dpkg_arch.stdout }}
+      Signed-By: /etc/apt/keyrings/docker.asc
+
+# Installs the engine, its command-line tools and the Compose plugin.
+- name: Install Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+  register: docker_packages_install
+  until: docker_packages_install is not failed
+  retries: 3
+  delay: 5
+
+# Starts Docker now and enables it for the next reboots.
+- name: Ensure Docker service is started and enabled
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+# The group is created even if no user is added yet.
+- name: Ensure docker group exists
+  ansible.builtin.group:
+    name: docker
+    state: present
+
+# Adding the user is optional because this group grants control over Docker.
+- name: Add user to docker group
+  ansible.builtin.user:
+    name: "{{ ansible_user | default(ansible_facts['env']['SUDO_USER'] | default('alumne')) }}"
+    groups: docker
+    append: true
+  when: docker_add_user_to_group | default(false) | bool

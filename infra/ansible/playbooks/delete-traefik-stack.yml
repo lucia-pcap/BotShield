@@ -1,0 +1,9 @@
+---
+- name: Delete Traefik stack
+  hosts:
+    - pti1
+  become: true
+  vars:
+    stack_name: traefik
+  roles:
+    - delete-compose-stack

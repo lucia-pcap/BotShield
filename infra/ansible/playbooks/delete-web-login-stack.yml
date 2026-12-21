@@ -1,0 +1,9 @@
+---
+- name: Delete Web Login stack
+  hosts:
+    - pti1
+  become: true
+  vars:
+    stack_name: web-login
+  roles:
+    - delete-compose-stack

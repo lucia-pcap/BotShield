@@ -1,0 +1,7 @@
+---
+- name: Uninstall Docker
+  hosts:
+    - pti1
+  become: true
+  roles:
+    - uninstall-docker

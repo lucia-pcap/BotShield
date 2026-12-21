@@ -1,0 +1,24 @@
+
+---
+# Playbook to install and configure Tailscale
+- name: Install Tailscale
+
+  # Servers where Tailscale will be installed
+  hosts:
+    - pti1
+    - pti2
+    - pti3
+
+  become: true  # Runs the tasks with administrator privileges (sudo)
+
+  # Loads the encrypted Ansible Vault variables
+  vars_files:
+    - ../vault.yml
+
+  # Picks the Tailscale key for each server
+  vars:
+    tailscale_auth_key: "{{ vault_tailscale_auth_keys[inventory_hostname] }}"
+
+  # Runs the role that installs Tailscale
+  roles:
+    - install-tailscale

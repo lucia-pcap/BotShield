@@ -1,0 +1,28 @@
+
+services:
+  # Web UI to manage PostgreSQL from the private network.
+  bs-adminer:
+    image: adminer:6.3.0
+    container_name: bs-adminer
+    restart: unless-stopped
+
+    # The port is available to Traefik, without publishing it on the server.
+    expose:
+      - "8080"
+
+    # Pre-fills the default server in the login form.
+    environment:
+      ADMINER_DEFAULT_SERVER: bs-postgre
+
+    # Traefik reaches it through admin_proxy and PostgreSQL through bs_data.
+    networks:
+      - admin_proxy
+      - bs_data
+
+networks:
+  # Networks created by the private Traefik and database stacks.
+  admin_proxy:
+    external: true
+
+  bs_data:
+    external: true

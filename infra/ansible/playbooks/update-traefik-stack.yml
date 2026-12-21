@@ -1,0 +1,10 @@
+---
+- name: Update Traefik stack
+  hosts:
+    - pti1
+  become: true
+  vars:
+    stack_name: traefik
+    compose_file: "{{ playbook_dir }}/../../traefik/compose.yaml"
+  roles:
+    - update-compose-stack

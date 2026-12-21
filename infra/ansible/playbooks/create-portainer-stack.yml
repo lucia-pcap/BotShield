@@ -1,0 +1,18 @@
+---
+- name: Install Portainer stack
+  hosts:
+    - pti1
+  become: true
+  vars_files:
+    - ../vault.yml
+  vars:
+    stack_name: portainer
+    compose_file: "{{ playbook_dir }}/../../portainer/compose.yaml"
+    required_vault_vars:
+      - vault_portainer_password
+    stack_env:
+      # single quotes: the bcrypt hash contains '$' and compose must read it literally
+      PORTAINER_ADMIN_PASSWORD: "'{{ vault_portainer_password }}'"
+  roles:
+    - check-vault-vars
+    - create-compose-stack

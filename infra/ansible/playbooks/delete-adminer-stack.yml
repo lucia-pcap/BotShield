@@ -1,0 +1,17 @@
+---
+- name: Delete Adminer stack
+  # Removes Adminer from the same server it was deployed on.
+  hosts: pti3
+  become: true
+  vars:
+    stack_name: adminer
+  # Stops the containers and removes the stack directory.
+  roles:
+    - delete-compose-stack
+
+  # Removes the route so Traefik stops serving /adminer.
+  post_tasks:
+    - name: Remove Adminer route from private Traefik
+      ansible.builtin.file:
+        path: /opt/stacks/traefik-private/dynamic/adminer.yml
+        state: absent

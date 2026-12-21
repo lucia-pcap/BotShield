@@ -1,0 +1,14 @@
+---
+- name: Delete DB stack (PostgreSQL)
+  # Stops PostgreSQL on pti3 without deleting its persistent data.
+  hosts: pti3
+  become: true
+
+  vars:
+    stack_name: db
+    # Keeps docker compose down from removing the stack volumes.
+    compose_remove_volumes: false
+
+  # The role brings the Compose stack down and removes its files from /opt/stacks/db.
+  roles:
+    - delete-compose-stack

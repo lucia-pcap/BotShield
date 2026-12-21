@@ -1,0 +1,35 @@
+---
+# ensure destination directory exists on the target server
+- name: Ensure compose stack directory exists
+  ansible.builtin.file:
+    path: "/opt/stacks/{{ stack_name }}"
+    state: directory
+    mode: '0755'
+
+# copy compose file to the target server
+- name: Copy compose file to target server
+  ansible.builtin.copy:
+    src: "{{ compose_file }}"
+    dest: "/opt/stacks/{{ stack_name }}/compose.yaml"
+    mode: '0644'
+
+# write the stack .env file (only if the playbook defines stack_env, e.g. secrets from Vault)
+- name: Write stack .env file
+  ansible.builtin.copy:
+    dest: "/opt/stacks/{{ stack_name }}/.env"
+    content: |
+      {% for key, value in stack_env.items() %}
+      {{ key }}={{ value }}
+      {% endfor %}
+    mode: '0600'
+  when: stack_env is defined
+  no_log: true
+
+# start services defined in docker compose on the target server
+- name: Deploy Docker Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "/opt/stacks/{{ stack_name }}"
+    project_name: "{{ stack_name }}"
+    files:
+      - compose.yaml
+    state: present

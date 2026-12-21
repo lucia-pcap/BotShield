@@ -1,0 +1,35 @@
+---
+- name: Disconnect from Tailscale network
+  ansible.builtin.command: tailscale logout
+  failed_when: false
+  changed_when: false
+
+- name: Stop and disable tailscaled service
+  ansible.builtin.systemd:
+    name: tailscaled
+    state: stopped
+    enabled: false
+  failed_when: false
+
+- name: Remove Tailscale package
+  ansible.builtin.apt:
+    name: tailscale
+    state: absent
+    purge: true
+
+- name: Remove Tailscale repository and keyring files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/tailscale.list
+    - /usr/share/keyrings/tailscale-archive-keyring.gpg
+
+- name: Remove Tailscale state directory
+  ansible.builtin.file:
+    path: /var/lib/tailscale
+    state: absent
+
+- name: Update apt cache after repository removal
+  ansible.builtin.apt:
+    update_cache: true

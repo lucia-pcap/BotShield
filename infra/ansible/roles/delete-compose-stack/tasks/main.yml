@@ -1,0 +1,23 @@
+---
+# check if compose file exists on the target server
+- name: Check if compose file exists
+  ansible.builtin.stat:
+    path: "/opt/stacks/{{ stack_name }}/compose.yaml"
+  register: compose_file_stat
+
+# stop and remove compose stack services and volumes
+- name: Tear down Docker Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "/opt/stacks/{{ stack_name }}"
+    project_name: "{{ stack_name }}"
+    files:
+      - compose.yaml
+    state: absent
+    remove_volumes: "{{ compose_remove_volumes | default(true) }}"
+  when: compose_file_stat.stat.exists
+
+# remove compose stack directory from the target server
+- name: Remove compose stack directory
+  ansible.builtin.file:
+    path: "/opt/stacks/{{ stack_name }}"
+    state: absent

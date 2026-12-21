@@ -1,0 +1,37 @@
+services:
+
+  traefik:
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      # to show the dashboard (on port 8080)
+      - "--api.insecure=true"
+      # to discover Docker containers
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      # handles port 80 (internal HTTP)
+      - "--entrypoints.web.address=:80"
+      # Trust X-Forwarded-* only from the Docker gateway of traefik_net (172.18.0.1): that is where
+      # 'tailscale serve' connections come from (host -> 127.0.0.1:80). Traefik then keeps the real
+      # client IP that Tailscale puts in X-Forwarded-For instead of overwriting it with 172.18.0.1,
+      # so the API rate limit is per client. Check the gateway with: docker network inspect traefik_net
+      - "--entrypoints.web.forwardedHeaders.trustedIPs=172.18.0.1/32"
+      # enable logs
+      - "--accesslog=true"
+      - "--log.level=INFO"
+    ports:
+      # only port 80 is opened: 'tailscale serve' handles the external port 443
+      # (TLS termination with Let's Encrypt) and forwards the decrypted traffic to this port 80.
+      # Full command: sudo tailscale serve --https=443 --bg http://127.0.0.1:80
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      # lets Traefik talk to the Docker daemon to read the labels
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - traefik_net
+
+networks:
+  traefik_net:
+    name: traefik_net

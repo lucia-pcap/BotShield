@@ -1,0 +1,9 @@
+---
+# check that every variable the playbook needs from Vault is defined and not empty
+- name: Check required Vault variables
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.vars', item, default='') | string | length > 0
+    fail_msg: "{{ item }} is missing or empty: define it in vault.yml (just vault-edit), load it with vars_files and run with --ask-vault-pass"
+    quiet: true
+  loop: "{{ required_vault_vars }}"

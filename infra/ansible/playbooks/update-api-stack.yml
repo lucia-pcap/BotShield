@@ -1,0 +1,18 @@
+---
+- name: Update API stack
+  hosts:
+    - pti1
+  become: true
+  vars_files:
+    - ../vault.yml
+  vars:
+    stack_name: api
+    compose_file: "{{ playbook_dir }}/../../../api/compose.yaml"
+    required_vault_vars:
+      - vault_ghcr_user
+      - vault_ghcr_password
+  roles:
+    - check-vault-vars
+    - ghcr-login
+    - update-compose-stack
+    - ghcr-logout

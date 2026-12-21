@@ -1,0 +1,9 @@
+---
+- name: Delete API stack
+  hosts:
+    - pti1
+  become: true
+  vars:
+    stack_name: api
+  roles:
+    - delete-compose-stack

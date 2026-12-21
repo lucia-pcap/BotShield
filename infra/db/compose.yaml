@@ -1,0 +1,42 @@
+
+services:
+  # BotShield persistent database.
+  bs-postgre:
+    image: postgres:18
+    container_name: bs-postgre
+    restart: unless-stopped
+
+    # Compose requires the password generated from Ansible Vault.
+    environment:
+      POSTGRES_USER: bs
+      POSTGRES_PASSWORD: "${BS_DB_PASSWORD:?BS_DB_PASSWORD no definida}"
+      POSTGRES_DB: botshield
+
+    # Only reachable through Server3's Tailscale IP
+    ports:
+      - "${TAILSCALE_IP:?TAILSCALE_IP no definida}:5432:5432"
+
+    # The data survives recreating the container.
+    volumes:
+      - bs-pgdata:/var/lib/postgresql
+
+    networks:
+      - bs_data
+
+    # Docker checks that PostgreSQL accepts connections to its database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  # Fixed name so the data is kept when the stack is recreated.
+  bs-pgdata:
+    name: bs-pgdata
+
+networks:
+  # Network shared with the API, Adminer and the console on this server.
+  bs_data:
+    name: bs_data
+    driver: bridge

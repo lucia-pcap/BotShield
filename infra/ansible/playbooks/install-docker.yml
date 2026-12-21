@@ -1,0 +1,13 @@
+---
+- name: Install Docker
+  # The same role sets up Docker on the project's three servers.
+  hosts:
+    - pti1
+    - pti2
+    - pti3
+  # Installing packages and managing the service needs system privileges.
+  become: true
+
+  # The role configures the repository, the packages and the Docker service.
+  roles:
+    - install-docker

@@ -1,0 +1,9 @@
+---
+- name: Delete Portainer stack
+  hosts:
+    - pti1
+  become: true
+  vars:
+    stack_name: portainer
+  roles:
+    - delete-compose-stack

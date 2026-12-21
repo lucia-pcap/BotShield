@@ -1,0 +1,27 @@
+---
+- name: Update Adminer stack
+  # Updates Adminer on pti3 and renews its private route.
+  hosts: pti3
+  become: true
+  # The Traefik route needs the hash stored in Vault.
+  vars_files:
+    - ../vault.yml
+  vars:
+    stack_name: adminer
+    compose_file: "{{ playbook_dir }}/../../adminer/compose.yaml"
+    required_vault_vars:
+      - vault_adminer_basic_auth
+  # Checks the hash and applies the current version of the Compose file.
+  roles:
+    - check-vault-vars
+    - update-compose-stack
+
+  # Rewrites the route so a change of credentials is applied too.
+  post_tasks:
+    - name: Update Adminer route in private Traefik
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/adminer.yml.j2"
+        dest: /opt/stacks/traefik-private/dynamic/adminer.yml
+        mode: '0600'
+      # Hides the hash in the Ansible output.
+      no_log: true

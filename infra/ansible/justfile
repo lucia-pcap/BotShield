@@ -1,0 +1,120 @@
+
+# ==========================================
+# BOTSHIELD - ANSIBLE JUSTFILE
+# ==========================================
+
+# List all available commands
+default:
+    just --list
+
+
+# ==========================================
+# GENERIC ANSIBLE COMMANDS
+# ==========================================
+
+# Run a playbook on a specific host
+# --limit picks the host and --ask-become-pass asks for the sudo password.
+run action host:
+    ansible-playbook playbooks/{{ action }}.yml --limit {{ host }} --ask-become-pass
+
+# Run a playbook that requires Ansible Vault
+# Besides sudo, this variant asks for the password to decrypt vault.yml.
+run-vault action host:
+    ansible-playbook playbooks/{{ action }}.yml --limit {{ host }} --ask-become-pass --ask-vault-pass
+
+
+# ==========================================
+# ANSIBLE VAULT
+# ==========================================
+
+# View encrypted secrets
+vault-view:
+    ansible-vault view vault.yml
+
+# Edit encrypted secrets
+vault-edit:
+    ansible-vault edit vault.yml
+
+
+# ==========================================
+# TAILSCALE
+# ==========================================
+
+# Install Tailscale on a server
+tailscale-install host:
+    just run-vault install-tailscale {{ host }}
+
+# Configure Tailscale Serve on Server3
+# Sends the private HTTPS access to the Traefik listening on local port 8081.
+tailscale-serve:
+    just run configure-tailscale-serve pti3
+
+
+# ==========================================
+# DOCKER
+# ==========================================
+
+# Install Docker on a server
+docker-install host:
+    just run install-docker {{ host }}
+
+
+# ==========================================
+# SERVER1 - PUBLIC SERVICES
+# ==========================================
+
+# Deploy public Traefik on Server1
+traefik-public:
+    just run create-traefik-stack pti1
+
+# Deploy web login on Server1
+web-login:
+    just run create-web-login-stack pti1
+
+
+# ==========================================
+# SERVER3 - PRIVATE SERVICES
+# ==========================================
+
+# Deploy private Traefik on Server3
+# This stack creates admin_proxy, which the other private interfaces need.
+traefik-private:
+    just run create-traefik-private-stack pti3
+
+# Deploy central Portainer on Server3
+portainer-private:
+    just run-vault create-portainer-private-stack pti3
+
+# Deploy PostgreSQL on Server3
+db:
+    just run-vault create-db-stack pti3
+
+# Create the training telemetry and AI decision tables in the existing DB
+db-tables:
+    just run create-ai-tables pti3
+
+# Deploy Adminer on Server3
+adminer:
+    just run-vault create-adminer-stack pti3
+
+# ==========================================
+# PORTAINER AGENTS
+# ==========================================
+
+# Deploy Portainer Agent on Server1
+agent-s1:
+    just run-vault create-portainer-agent-stack pti1
+
+# Deploy Portainer Agent on Server2
+agent-s2:
+    just run-vault create-portainer-agent-stack pti2
+
+# Deploy Portainer Agent on both servers
+# Both recipes run in order, one per server.
+agents:
+    just agent-s1
+    just agent-s2
+
+# Deploy the React decisions console on the private server
+console:
+    just run-vault create-console-stack pti3

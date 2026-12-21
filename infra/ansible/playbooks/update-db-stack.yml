@@ -1,0 +1,34 @@
+---
+- name: Update DB stack (PostgreSQL)
+  # Applies the current PostgreSQL Compose file on pti3.
+  hosts: pti3
+  become: true
+  # Gets the database password from Vault.
+  vars_files:
+    - ../vault.yml
+  vars:
+    stack_name: db
+    compose_file: "{{ playbook_dir }}/../../db/compose.yaml"
+    required_vault_vars:
+      - vault_bs_db_password
+    # Updates the .env used for the password and the Tailscale ports.
+    stack_env:
+      BS_DB_PASSWORD: "{{ vault_bs_db_password }}"
+      TAILSCALE_IP: "{{ tailscale_ip.stdout }}"
+
+  # The IP is read again in case it changed since the first deployment.
+  pre_tasks:
+    - name: Get Server3 Tailscale IPv4
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - ip
+          - "-4"
+      register: tailscale_ip
+      # The query does not count as a change on the server.
+      changed_when: false
+
+  # Checks Vault and recreates the services that need changes.
+  roles:
+    - check-vault-vars
+    - update-compose-stack

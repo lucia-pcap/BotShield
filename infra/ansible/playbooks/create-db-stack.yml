@@ -1,0 +1,39 @@
+
+---
+- name: Create DB stack (PostgreSQL)
+  # PostgreSQL is deployed on pti3.
+  hosts: pti3
+  become: true
+
+  # The PostgreSQL password is read from the encrypted Vault.
+  vars_files:
+    - ../vault.yml
+
+  vars:
+    stack_name: db
+    compose_file: "{{ playbook_dir }}/../../db/compose.yaml"
+
+    required_vault_vars:
+      - vault_bs_db_password
+
+    # The role writes these variables to the .env that Docker Compose reads.
+    stack_env:
+      BS_DB_PASSWORD: "{{ vault_bs_db_password }}"
+      TAILSCALE_IP: "{{ tailscale_ip.stdout }}"
+
+  # Gets the current IP to publish the ports only on Tailscale.
+  pre_tasks:
+    - name: Get Server3 Tailscale IPv4
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - ip
+          - "-4"
+      register: tailscale_ip
+      # Reading the IP does not change the server configuration.
+      changed_when: false
+
+  # The password is checked before creating the stack.
+  roles:
+    - check-vault-vars
+    - create-compose-stack
