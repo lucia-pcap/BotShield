@@ -1,0 +1,31 @@
+# Template of the variables the playbooks read from Ansible Vault.
+# The real vault.yml is not published. To create it:
+#
+#   cp vault.example.yml vault.yml
+#   ansible-vault encrypt vault.yml
+#   just vault-edit
+#
+# The playbooks that use it run with `just run-vault <playbook> <host>`.
+
+# GitHub Container Registry: user and token with read:packages, to pull the images
+vault_ghcr_user: "github-user"
+vault_ghcr_password: "ghp_..."
+
+# Password of the PostgreSQL user bs (database on pti3, used by the API and the console)
+vault_bs_db_password: "change-me"
+
+# API key of the decision console
+vault_console_api_key: "change-me"
+
+# Portainer: admin password as a bcrypt hash, and the secret shared with the agents
+vault_portainer_password: "$2y$05$..."
+vault_portainer_agent_secret: "change-me"
+
+# Traefik basic auth for Adminer, in htpasswd format (user:bcrypt-hash)
+vault_adminer_basic_auth: "admin:$2y$05$..."
+
+# Tailscale auth key of each server in the inventory
+vault_tailscale_auth_keys:
+  pti1: "tskey-auth-..."
+  pti2: "tskey-auth-..."
+  pti3: "tskey-auth-..."
