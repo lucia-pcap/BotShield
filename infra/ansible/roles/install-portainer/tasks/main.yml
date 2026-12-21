@@ -1,0 +1,36 @@
+---
+# Installs a dependency so Ansible can manage Docker.
+- name: Install prerequisite packages
+  ansible.builtin.apt:
+    name:
+      - python3-requests
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Creates the Portainer configuration volume if it does not exist.
+- name: Ensure Portainer data volume exists
+  community.docker.docker_volume:
+    name: portainer_data
+    state: present
+
+# Creates or updates Portainer and leaves it running, reachable on port 9443.
+- name: Ensure Portainer container is configured and started
+  community.docker.docker_container:
+    name: portainer
+    image: portainer/portainer-ce:lts
+    state: started
+    detach: true
+    restart_policy: always
+    published_ports:
+      - "0.0.0.0:9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+
+# Waits up to 60 seconds for the Portainer port to accept connections.
+- name: Wait for Portainer HTTPS port
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 9443
+    timeout: 60

@@ -1,0 +1,37 @@
+
+services:
+  # Internal HTTP proxy for the pti3 admin interfaces.
+  traefik-private:
+    image: traefik:v3.6
+    container_name: traefik-private
+    restart: unless-stopped
+
+    command:
+      # Traefik internal HTTP port
+      - "--entrypoints.web.address=:80"
+
+      # Routes are configured through files
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+
+      # Logs
+      - "--accesslog=true"
+      - "--log.level=INFO"
+
+    # Tailscale Serve forwards the HTTPS requests to this local port.
+    ports:
+      # Only reachable from Server3 itself
+      - "127.0.0.1:8081:80"
+
+    # Routes are read from host files without restarting Traefik.
+    volumes:
+      - /opt/stacks/traefik-private/dynamic:/etc/traefik/dynamic:ro
+
+    networks:
+      - admin_proxy
+
+networks:
+  # Network shared with Portainer, Adminer and the console.
+  admin_proxy:
+    name: admin_proxy
+    driver: bridge

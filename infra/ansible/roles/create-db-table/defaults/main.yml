@@ -1,0 +1,23 @@
+---
+db_container: bs-postgre
+db_name: botshield
+db_user: bs
+
+# psql uses the container's local socket, without installing clients on the host.
+db_psql_argv:
+  - docker
+  - exec
+  - -i
+  - "{{ db_container }}"
+  - psql
+  - --no-psqlrc
+  - --no-password
+  - --username={{ db_user }}
+  - --dbname={{ db_name }}
+  - --set=ON_ERROR_STOP=1
+  - --set=table_name={{ db_table_name }}
+  - --single-transaction
+  - --quiet
+  - --tuples-only
+  - --no-align
+  - --file=-

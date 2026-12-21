@@ -1,0 +1,35 @@
+
+---
+- name: Configure private HTTPS access
+  # Publishes pti3's Traefik inside the Tailscale network.
+  hosts: pti3
+  become: true
+  # No task needs the general system facts gathered by Ansible.
+  gather_facts: false
+
+  tasks:
+    # Reads the existing configuration to avoid repeating the serve command.
+    - name: Check current Tailscale Serve configuration
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - serve
+          - status
+          - --json
+      register: serve_status
+      # The query changes nothing; if it fails, Serve will be configured anyway.
+      changed_when: false
+      failed_when: false
+
+    # Serve terminates HTTPS and forwards the requests to local port 8081.
+    - name: Configure HTTPS proxy to private Traefik
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - serve
+          - --bg
+          - "8081"
+      # Only runs if that target does not appear in the current state yet.
+      when: >
+        '127.0.0.1:8081' not in
+        (serve_status.stdout | default(''))

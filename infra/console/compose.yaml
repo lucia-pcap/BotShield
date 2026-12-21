@@ -1,0 +1,31 @@
+# Private console on pti3. It publishes no ports on the server.
+services:
+  bs-console:
+    image: ghcr.io/villa-made/botshield-console:latest
+    pull_policy: always
+    restart: unless-stopped
+    networks:
+      - admin_proxy
+      - console_backend
+    depends_on:
+      - api
+  api:
+    image: ghcr.io/villa-made/botshield-api:latest
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      DB_HOST: bs-postgre
+      DB_PORT: "5432"
+      DB_NAME: botshield
+      DB_USER: bs
+      DB_PASSWORD: "${BS_DB_PASSWORD:?BS_DB_PASSWORD no definida}"
+      CONSOLE_API_KEY: "${CONSOLE_API_KEY:?CONSOLE_API_KEY no definida}"
+    networks:
+      - bs_data
+      - console_backend
+networks:
+  admin_proxy:
+    external: true
+  bs_data:
+    external: true
+  console_backend:

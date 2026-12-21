@@ -1,0 +1,22 @@
+
+---
+- name: Deploy private Traefik
+  # Sets up the proxy that receives the private access to pti3.
+  hosts: pti3
+  become: true
+
+  vars:
+    stack_name: traefik-private
+    compose_file: "{{ playbook_dir }}/../../traefik-private/compose.yaml"
+
+  # The directory must exist before the files are mounted in the container.
+  pre_tasks:
+    - name: Create Traefik configuration directory
+      ansible.builtin.file:
+        path: /opt/stacks/traefik-private/dynamic
+        state: directory
+        mode: '0755'
+
+  # Copies the Compose file and creates the admin_proxy network for the other services.
+  roles:
+    - create-compose-stack

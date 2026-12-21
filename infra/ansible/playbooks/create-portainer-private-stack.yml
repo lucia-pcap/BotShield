@@ -1,0 +1,39 @@
+
+---
+- name: Deploy central Portainer on Server3
+  # The deployment runs on pti3 with privileges to manage Docker and /opt/stacks.
+  hosts: pti3
+  become: true
+
+  # The secrets are read from the encrypted Vault when the playbook runs.
+  vars_files:
+    - ../vault.yml
+
+  vars:
+    # The role copies this Compose file to /opt/stacks/portainer-private/ and starts it there.
+    stack_name: portainer-private
+    compose_file: "{{ playbook_dir }}/../../portainer-private/compose.yaml"
+
+    # Both secrets are checked to exist before the deployment starts.
+    required_vault_vars:
+      - vault_portainer_password
+      - vault_portainer_agent_secret
+
+    # The role stores these variables in a .env on the server with 0600 permissions.
+    # The single quotes keep the $ characters of the bcrypt hash.
+    stack_env:
+      AGENT_SECRET: "{{ vault_portainer_agent_secret }}"
+      PORTAINER_ADMIN_PASSWORD: "'{{ vault_portainer_password }}'"
+
+  # The secrets are checked first; then the Docker Compose stack is created.
+  roles:
+    - check-vault-vars
+    - create-compose-stack
+
+  # Traefik watches this directory and loads the /portainer route from the file.
+  post_tasks:
+    - name: Configure Portainer route in private Traefik
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../traefik-private/dynamic/portainer.yml"
+        dest: /opt/stacks/traefik-private/dynamic/portainer.yml
+        mode: '0644'

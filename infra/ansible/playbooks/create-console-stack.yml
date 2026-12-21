@@ -1,0 +1,38 @@
+---
+- name: Deploy private BotShield console on Server3
+  hosts: pti3
+  become: true
+  vars_files:
+    - ../vault.yml
+  vars:
+    stack_name: console
+    compose_file: "{{ playbook_dir }}/../../console/compose.yaml"
+    required_vault_vars:
+      - vault_ghcr_user
+      - vault_ghcr_password
+      - vault_bs_db_password
+      - vault_console_api_key
+    stack_env:
+      BS_DB_PASSWORD: "{{ vault_bs_db_password }}"
+      CONSOLE_API_KEY: "{{ vault_console_api_key }}"
+  roles:
+    - check-vault-vars
+  tasks:
+    - name: Deploy console using GHCR credentials
+      block:
+        - name: Authenticate with GHCR
+          ansible.builtin.include_role:
+            name: ghcr-login
+        - name: Create console stack
+          ansible.builtin.include_role:
+            name: create-compose-stack
+      always:
+        - name: Remove GHCR session
+          ansible.builtin.include_role:
+            name: ghcr-logout
+  post_tasks:
+    - name: Configure console route in private Traefik
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/console.yml.j2"
+        dest: /opt/stacks/traefik-private/dynamic/console.yml
+        mode: '0644'

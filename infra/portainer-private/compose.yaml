@@ -1,0 +1,38 @@
+services:
+  # Central Portainer: manages this Docker and the pti1 and pti2 agents.
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer-private
+    restart: unless-stopped
+
+    # Traefik reaches port 9000 through admin_proxy, with no public port.
+    expose:
+      - "9000"
+
+    # Must match AGENT_SECRET on the remote agents.
+    environment:
+      AGENT_SECRET: "${AGENT_SECRET:?AGENT_SECRET no definido}"
+
+    # Serves HTTP behind Traefik and generates links under /portainer.
+    # The admin hash is only applied when Portainer is initialized.
+    command:
+      - --http-enabled
+      - --base-url=/portainer
+      - --admin-password=${PORTAINER_ADMIN_PASSWORD:?PORTAINER_ADMIN_PASSWORD no definida}
+
+    # The socket gives access to the local Docker; the volume stores the configuration.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_private_data:/data
+
+    networks:
+      - admin_proxy
+
+volumes:
+  portainer_private_data:
+    name: portainer_private_data
+
+networks:
+  # The private Traefik creates this network before Portainer is deployed.
+  admin_proxy:
+    external: true

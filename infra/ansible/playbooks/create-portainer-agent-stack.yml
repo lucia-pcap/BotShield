@@ -1,0 +1,37 @@
+
+---
+- name: Deploy Portainer Agent
+  # The same playbook installs one agent on pti1 and another on pti2.
+  hosts:
+    - pti1
+    - pti2
+  become: true
+
+  # Both agents share the central Portainer's secret.
+  vars_files:
+    - ../vault.yml
+
+  vars:
+    stack_name: portainer-agent
+    compose_file: "{{ playbook_dir }}/../../portainer-agent/compose.yaml"
+
+    # The role writes these variables to each server's .env.
+    stack_env:
+      AGENT_SECRET: "{{ vault_portainer_agent_secret }}"
+      TAILSCALE_IP: "{{ tailscale_ip.stdout }}"
+
+  # Each host provides its own Tailscale IP for port 9001.
+  pre_tasks:
+    - name: Get server Tailscale IPv4
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - ip
+          - "-4"
+      register: tailscale_ip
+      # Reading the IP does not change the host.
+      changed_when: false
+
+  # Copies the Compose file and starts the agent on each selected server.
+  roles:
+    - create-compose-stack

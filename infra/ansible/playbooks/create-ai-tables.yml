@@ -1,0 +1,6 @@
+---
+- name: Create SDK telemetry table
+  ansible.builtin.import_playbook: create-training-telemetry-table.yml
+
+- name: Create AI decisions table
+  ansible.builtin.import_playbook: create-ai-decisions-table.yml

@@ -1,0 +1,12 @@
+http:
+  routers:
+    console:
+      entryPoints:
+        - web
+      rule: "Path(`/console`) || PathPrefix(`/console/`) || PathPrefix(`/api/v1/console/`)"
+      service: console
+  services:
+    console:
+      loadBalancer:
+        servers:
+          - url: "http://bs-console:8080"

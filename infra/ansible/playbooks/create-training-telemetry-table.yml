@@ -1,0 +1,13 @@
+---
+- name: Create SDK telemetry table for AI training
+  hosts: pti3
+  become: true
+  gather_facts: false
+  vars:
+    db_table_name: ai_training_telemetry_events
+    db_table_columns:
+      - id:bigint
+      - received_at:timestamp with time zone
+      - telemetry:jsonb
+  roles:
+    - create-db-table

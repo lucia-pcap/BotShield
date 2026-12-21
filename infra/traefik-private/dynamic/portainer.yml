@@ -1,0 +1,34 @@
+
+http:
+  # The route accepts /portainer and any page under that prefix.
+  routers:
+    portainer:
+      entryPoints:
+        - web
+      rule: "Path(`/portainer`) || PathPrefix(`/portainer/`)"
+      service: portainer
+      # Normalizes the trailing slash and strips the prefix before forwarding.
+      middlewares:
+        - portainer-slash
+        - portainer-strip
+
+  middlewares:
+    # Redirects /portainer to /portainer/
+    portainer-slash:
+      redirectRegex:
+        regex: '^https?://([^/]+)/portainer$'
+        replacement: 'https://${1}/portainer/'
+        permanent: false
+
+    # Strips /portainer before reaching the container
+    portainer-strip:
+      stripPrefix:
+        prefixes:
+          - /portainer
+
+  # The portainer name resolves on the admin_proxy Docker network.
+  services:
+    portainer:
+      loadBalancer:
+        servers:
+          - url: "http://portainer:9000"

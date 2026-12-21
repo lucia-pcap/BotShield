@@ -1,0 +1,44 @@
+
+http:
+  # Routes the requests under /adminer to the application container.
+  routers:
+    adminer:
+      entryPoints:
+        - web
+      rule: "Path(`/adminer`) || PathPrefix(`/adminer/`)"
+      service: adminer
+      # Fixes the URL, requires credentials and strips the prefix before forwarding.
+      middlewares:
+        - adminer-slash
+        - adminer-auth
+        - adminer-strip
+
+  middlewares:
+    # Redirects /adminer to /adminer/
+    adminer-slash:
+      redirectRegex:
+        regex: '^https?://([^/]+)/adminer$'
+        replacement: 'https://${1}/adminer/'
+        permanent: false
+
+    # Asks for a username and password
+    adminer-auth:
+      basicAuth:
+        realm: "BotShield-Adminer"
+        removeHeader: true
+        # The value is replaced by the hash stored in Ansible Vault.
+        users:
+          - '{{ vault_adminer_basic_auth }}'
+
+    # Strips /adminer before sending the request
+    adminer-strip:
+      stripPrefix:
+        prefixes:
+          - /adminer
+
+  # Docker resolves bs-adminer on the shared admin_proxy network.
+  services:
+    adminer:
+      loadBalancer:
+        servers:
+          - url: "http://bs-adminer:8080"

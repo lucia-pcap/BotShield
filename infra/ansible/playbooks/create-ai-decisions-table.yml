@@ -1,0 +1,16 @@
+---
+- name: Create AI decisions table
+  hosts: pti3
+  become: true
+  gather_facts: false
+  vars:
+    db_table_name: ai_decision_events
+    db_table_columns:
+      - id:bigint
+      - evaluated_at:timestamp with time zone
+      - telemetry:jsonb
+      - trust_score:numeric
+      - decision:text
+      - explanation:text
+  roles:
+    - create-db-table
