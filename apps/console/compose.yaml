@@ -1,0 +1,13 @@
+# Run from apps/console; needs the API on the traefik_net network.
+services:
+  console:
+    build: .
+    image: ghcr.io/villa-made/botshield-console:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8080"
+    networks:
+      - traefik_net
+networks:
+  traefik_net:
+    external: true
