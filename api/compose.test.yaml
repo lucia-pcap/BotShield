@@ -1,0 +1,47 @@
+# local test: browser -> SDK -> API -> PostgreSQL
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: bs
+      POSTGRES_DB: botshield
+      POSTGRES_PASSWORD: botshield-local-test
+    volumes:
+      - test-pgdata:/var/lib/postgresql
+      - ../infra/ansible/roles/create-db-table/files:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bs -d botshield"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  api:
+    # context = repo root: the image also copies packages/hg_features and ml/artifacts
+    build:
+      context: ..
+      dockerfile: api/Dockerfile
+    environment:
+      CONSOLE_API_KEY: ${CONSOLE_API_KEY:-}
+      DB_HOST: db
+      DB_PASSWORD: botshield-local-test
+      CORS_ORIGINS: http://localhost:8080
+    ports:
+      - "127.0.0.1:8000:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    build: ../web_login
+    environment:
+      BOTSHIELD_API_URL: http://api:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - api
+  console:
+    build: ../apps/console
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      - api
+volumes:
+  test-pgdata:

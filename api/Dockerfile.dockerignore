@@ -1,0 +1,16 @@
+# Used instead of a .dockerignore at the root because the build context is the repo root
+# (BuildKit picks the <Dockerfile name>.dockerignore that sits next to the Dockerfile).
+# It ignores everything and then only allows what the image copies.
+*
+!api
+!packages/hg_features
+!ml/artifacts
+
+**/.venv
+**/__pycache__
+**/.pytest_cache
+api/tests
+api/*.md
+api/*.svg
+api/compose.yaml
+api/Dockerfile*

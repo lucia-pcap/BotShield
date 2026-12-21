@@ -1,0 +1,48 @@
+# --- Python virtual environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Python bytecode and caches ---
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Local data and telemetry (datasets / test logs) ---
+data/
+*.jsonl
+*.jsonl.gz
+*.log
+*.sqlite3
+*.db
+
+# --- Secrets and environment variables ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# real Ansible Vault files stay local: infra/ansible/vault.example.yml is the template
+infra/ansible/vault.yml
+infra/ansible/vault2.yml
+
+# --- Editors and IDEs ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Operating system ---
+.DS_Store
+Thumbs.db
+
+# --- React console ---
+node_modules/
+dist/
