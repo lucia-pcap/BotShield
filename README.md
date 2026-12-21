@@ -4,6 +4,8 @@
 
 <p><strong>Bot detection for login forms based on how people actually type and move the mouse</strong></p>
 
+<p>University project for <a href="https://www.fib.upc.edu/en/bachelors/bachelor-degree-informatics-engineering/curriculum/syllabus/PTI">PTI (Information Technology Project)</a> at the <a href="https://www.fib.upc.edu/en">Barcelona School of Informatics (FIB)</a>, <a href="https://www.upc.edu/en">Universitat Politècnica de Catalunya (UPC)</a>, 2026</p>
+
 <a href="media/animated-logo.mp4">
   <img src="media/portada.webp" alt="BotShield animated logo" width="560">
 </a>
@@ -137,7 +139,7 @@ Python · FastAPI · Pydantic · PyJWT · scikit-learn · PostgreSQL · JavaScri
 
 ## Team
 
-BotShield was built as a university project for the PTI course at the Facultat d'Informàtica de Barcelona (UPC), 2026.
+BotShield was built as a university project for [PTI (Information Technology Project)](https://www.fib.upc.edu/en/bachelors/bachelor-degree-informatics-engineering/curriculum/syllabus/PTI) at the [Barcelona School of Informatics (FIB)](https://www.fib.upc.edu/en) of the [Universitat Politècnica de Catalunya (UPC)](https://www.upc.edu/en), autumn 2026.
 
 | Name | Area |
 |---|---|
