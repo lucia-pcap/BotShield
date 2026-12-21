@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BotShield · Login</title>
+    <link rel="icon" type="image/x-icon" href="/web/static/favicon.ico">
+    <!-- CSS -->
+    <link rel="stylesheet" href="/web/static/styles.css">
+</head>
+<body>
+
+<div class="login-card">
+    <h2>Login form</h2>
+    <form id="login-form">
+        <div class="form-group">
+            <label for="username">Username:</label>
+            <input type="text" id="username" placeholder="Enter a username" required>
+        </div>
+
+        <div class="form-group">
+            <label for="password">Password:</label>
+            <input type="password" id="password" placeholder="Password" required>
+        </div>
+
+        <button type="submit">Sign in</button>
+        <!-- CAPTCHA (Turnstile): only shown when BotShield returns "verify" -->
+        <div id="captcha" hidden></div>
+        <div id="result"></div>
+    </form>
+</div>
+
+<!-- Client logic -->
+<!-- ?v=: bump it with every release so the browser does not use an old cached collector.js -->
+<script src="/web/static/collector.js?v=1.3.2"></script>
+<!-- local tests only: copy of the JSON to /web/telemetry to compute the features -->
+<script src="/web/static/local_telemetry.js?v=1.3.1"></script>
+<script src="/web/static/login.js?v=1.3.3"></script>
+</body>
+</html>

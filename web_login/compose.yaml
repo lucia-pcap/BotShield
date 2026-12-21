@@ -1,0 +1,28 @@
+services:
+
+  web-login:
+    image: ghcr.io/villa-made/botshield-web-login:latest
+    container_name: web-login
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      - BOTSHIELD_API_URL=http://api:8080
+      - BOTSHIELD_API_KEY=dev-only-api-key
+      # enables /web/study and /web/botlab: they set the bs_source cookie (study:<name> or botlab:<name>)
+      # that the API stores with the training telemetry to label humans and bots
+      - BOTSHIELD_COLLECT=1
+    networks:
+      - traefik_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_net"
+      # router for /web and /web/ requests (received from Tailscale Serve over HTTP)
+      - "traefik.http.routers.web.rule=PathPrefix(`/web`) || PathPrefix(`/web/`)"
+      - "traefik.http.routers.web.entrypoints=web"
+      # container's internal port
+      - "traefik.http.services.web.loadbalancer.server.port=8080"
+
+networks:
+  traefik_net:
+    external: true
