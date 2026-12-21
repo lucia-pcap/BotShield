@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BotShield Botlab</title>
+  <script>
+    // Applies the saved theme before the first render to avoid a flicker.
+    try {
+      var t = localStorage.getItem("botlab-theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <link rel="icon" href="/static/favicon.ico" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="intro" id="intro" aria-hidden="true">
+    <button class="intro-skip" id="introSkip" type="button">Skip</button>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <button class="brand-btn" id="btnIntro" type="button" aria-label="Play the logo animation" title="Play the logo animation">
+        <img class="brand-mark" src="/static/logo.png" alt="" width="32" height="32" />
+      </button>
+      <span class="brand-name">BotShield</span>
+      <span class="brand-product">Botlab</span>
+    </div>
+
+    <dl class="targets">
+      <div class="target">
+        <dt>Target website</dt>
+        <dd id="metaWeb">—</dd>
+      </div>
+      <div class="target">
+        <dt>Decision API</dt>
+        <dd id="metaApi">—</dd>
+      </div>
+    </dl>
+
+    <div class="topbar-end">
+      <div class="status" role="status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connecting…</span>
+      </div>
+      <button class="icon-btn" id="btnTheme" type="button" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 12.1A6.8 6.8 0 0 1 7.9 3.8a6.8 6.8 0 1 0 8.3 8.3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="app">
+    <aside class="side">
+      <section class="card launch-card" aria-label="Launch attack">
+        <p class="launch-target">Selected attack: <b id="launchTarget">—</b></p>
+        <label class="toggle" id="headedToggle">
+          <input type="checkbox" id="headed" />
+          <span class="track" aria-hidden="true"></span>
+          <span class="toggle-text">
+            Show the browser window
+            <span class="hint" id="headedHint">Only on levels that use a browser.</span>
+          </span>
+        </label>
+      <div class="launch">
+        <button class="btn primary" id="btnRun" type="button">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.6v8.8L10.4 6 3 1.6Z" fill="currentColor"/></svg>
+          Launch attempt
+        </button>
+        <button class="btn stop hidden" id="btnStop" type="button">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor"/></svg>
+          Stop
+        </button>
+      </div>
+      </section>
+
+      <section class="card rail" aria-label="Attack selection">
+        <div class="rail-scroll">
+          <section class="rail-section">
+            <div class="section-head">
+              <h2 id="levelsTitle">Available attacks</h2>
+              <span class="section-meta" id="levelCount"></span>
+            </div>
+            <div class="level-cols" aria-hidden="true"><span>Attack level</span><span>Explanation</span></div>
+            <div class="levels" id="levels" role="radiogroup" aria-labelledby="levelsTitle"></div>
+          </section>
+        </div>
+
+        <div class="rail-bar hidden" id="railBar" aria-hidden="true"><div class="rail-thumb" id="railThumb"></div></div>
+      </section>
+    </aside>
+
+    <main class="main">
+      <section class="card setup" aria-label="Attempt parameters">
+        <div class="setup-top">
+          <div class="field">
+            <label for="credentials">Credentials</label>
+            <textarea id="credentials" rows="2" spellcheck="false" autocomplete="off">demo:1234</textarea>
+            <p class="hint">Enter user:password. Several comma-separated pairs launch a campaign that tries them one after another.</p>
+          </div>
+
+          <dl class="scores" aria-label="Cumulative result against BotShield">
+            <div class="score" title="Attempts BotShield let through (passed or with a failed login), excluding errors.">
+              <dt><i class="mark ok"></i>Evasion rate</dt>
+              <dd class="score-value" id="scoreEvade">—</dd>
+              <dd class="score-note" id="scoreEvadeNote">No attempts</dd>
+            </div>
+            <div class="score" title="Attempts BotShield stopped (block or CAPTCHA), excluding errors.">
+              <dt><i class="mark blocked"></i>Block rate</dt>
+              <dd class="score-value" id="scoreBlock">—</dd>
+              <dd class="score-note" id="scoreBlockNote">No attempts</dd>
+          </dl>
+        </div>
+
+        <h2>Bot behaviour</h2>
+        <div class="setup-grid">
+          <div class="field" id="tokenField">
+            <label for="tokenMode">Token</label>
+            <select id="tokenMode">
+              <option value="absent">Absent</option>
+              <option value="fake">Fake</option>
+            </select>
+          </div>
+          <div class="field" id="telemetryField">
+            <label for="telemetryMode">Telemetry</label>
+            <select id="telemetryMode">
+              <option value="empty">Empty</option>
+              <option value="constant">Constant</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="speedFactor">Speed factor</label>
+            <input type="number" id="speedFactor" value="1.0" step="0.1" min="0.1" />
+          </div>
+          <div class="field">
+            <label for="seed">Seed</label>
+            <input type="number" id="seed" placeholder="Random" />
+          </div>
+        </div>
+        <p class="hint" id="levelOnlyHint">The token can only be chosen on level L0a and the telemetry on level L0b.</p>
+      </section>
+
+      <section class="card log-card">
+        <div class="card-head">
+          <h2>Log</h2>
+          <span class="card-meta" id="consoleTag"></span>
+          <button class="btn small" id="btnClear" type="button">
+            <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 4h9M5.5 4V2.6h3V4M3.6 4l.6 7.4h5.6l.6-7.4M5.9 6.3v3.2M8.1 6.3v3.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Clear log
+          </button>
+        </div>
+        <div class="log" id="console" role="log" aria-live="polite" tabindex="0">
+          <div class="log-cols" aria-hidden="true">
+            <span>Time</span><span>Result</span><span>Level</span><span>User</span>
+            <span>Decision</span><span class="num">Latency</span><span>Session</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

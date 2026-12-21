@@ -1,0 +1,6 @@
+[project]
+name = "botlab"
+version = "0.1.0"
+description = "Bot laboratory for BotShield"
+readme = "README.md"
+requires-python = ">=3.10"
