@@ -1,8 +1,8 @@
 """
-Level L3b package of BotShield Botlab.
+BotShield Botlab level L3b package.
 
-Alternative generator based on sigma-lognormal and gamma typing per digraph.
-Held out: only used for testing.
+Alternative generator based on sigma-lognormal trajectories and per-digraph gamma typing.
+Held out: used for testing only.
 """
 
 from .bot import L3bBot

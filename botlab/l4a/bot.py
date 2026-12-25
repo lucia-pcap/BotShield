@@ -1,9 +1,4 @@
-"""
-L4a bot: browserless telemetry forgery, sent immediately (inconsistent clock).
-
-Gets a real `init_token` (/v1/init), forges SDK-format telemetry from L3a and
-sends it right away without waiting for `t_submit`; if the API does not return `'block'`, it sends the login over HTTP.
-"""
+"""Level L4a bot: browserless telemetry forgery sent immediately with an inconsistent clock."""
 
 from datetime import datetime, timezone
 import random
@@ -22,8 +17,20 @@ from .forge import DEFAULT_USER_AGENT, forge_login_telemetry
 
 class L4aBot(BaseBot):
     """
-    L4a level bot: browserless attacker that forges complete telemetry and sends it
-    immediately before the login, leaving a clock inconsistent with when the token was issued.
+    Level L4a bot.
+
+    Browserless HTTP attacker that fetches a real `init_token` from `/v1/init`, forges
+    SDK-format telemetry from an L3a plan, and submits it immediately without waiting
+    for the planned delays. Because server-observed elapsed time is milliseconds while
+    the payload claims seconds (`t_submit`), the clock is inconsistent. Matches
+    `login.js` by aborting on `'block'` and otherwise submitting the login over HTTP.
+
+    Attributes:
+        target_url: Login endpoint URL (e.g. http://localhost:8080/web/login).
+        api_url: Base URL of the BotShield API (e.g. http://localhost:8000/v1).
+        timeout: Maximum wait time in seconds per request.
+        seed: Random seed for reproducible forged telemetry.
+        label: If True, labels the session as a bot via /web/botlab before /init.
     """
 
     level = BotLevel.L4A
@@ -49,8 +56,8 @@ class L4aBot(BaseBot):
 
     def fetch_init_token(self) -> tuple[str, str]:
         """
-        Gets a fresh init_token from /v1/init.
-        Generates a session id with the same format as the SDK (UUID).
+        Fetches a fresh init_token from /v1/init.
+        Generates a session ID in the same format as the SDK (UUID).
         """
         sid = str(uuid.uuid4())
 
@@ -100,10 +107,7 @@ class L4aBot(BaseBot):
         }
 
     def run_attempt(self, username: str = "demo", password: str = "1234", **kwargs) -> AttemptResult:
-        """
-        Runs an L4a attempt: gets `init_token` and `sid`, forges the telemetry and sends it
-        immediately; if the API decides `'block'` it stops, otherwise it sends the login over HTTP.
-        """
+        """Runs a single browserless login attempt with immediately submitted forged telemetry."""
         start_time = time.perf_counter()
         timestamp_iso = datetime.now(timezone.utc).isoformat()
         sid: Optional[str] = None
@@ -111,12 +115,15 @@ class L4aBot(BaseBot):
         label_info: Optional[dict[str, Any]] = None
 
         try:
+            # 0. Optional session labeling (cookie bs_source=botlab:l4a)
             if self.label:
                 label_info = label_http_session(self.http_session, self.target_url, self.level.value, self.timeout)
             label_note = unlabeled_note(label_info)
 
+            # 1. Fetch token
             sid, init_token = self.fetch_init_token()
 
+            # 2. Forge telemetry
             telemetry_payload = forge_login_telemetry(
                 username=username,
                 password=password,
@@ -126,7 +133,7 @@ class L4aBot(BaseBot):
                 seed=self.rng.randint(0, 2**31 - 1),
             )
 
-            # Sent immediately, without waiting: the timing does not match what the token implies.
+            # 3. IMMEDIATE telemetry submission (clock inconsistent with actual issuance time)
             telemetry_res = self.send_telemetry(telemetry_payload)
             decision = telemetry_res["decision"]
             telemetry_status = telemetry_res["status_code"]
@@ -135,7 +142,7 @@ class L4aBot(BaseBot):
             if label_info is not None:
                 raw["label"] = label_info
 
-            # Like login.js, if the API blocks the request the login is not sent.
+            # 4a. Blocked: like login.js, the login is not submitted
             if decision == "block":
                 return AttemptResult(
                     level=self.level.value,
@@ -153,7 +160,7 @@ class L4aBot(BaseBot):
                     raw_response=raw,
                 )
 
-            # Same body as login.js, with the bs_token if the API returns one.
+            # 4b. Login with the same body as login.js, plus bs_token if returned by the API
             login_payload: dict[str, Any] = {"username": username, "password": password}
             if isinstance(telemetry_raw, dict) and telemetry_raw.get("bs_token"):
                 login_payload["bs_token"] = telemetry_raw["bs_token"]

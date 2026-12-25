@@ -1,4 +1,4 @@
-"""Base class for every BotShield bot level."""
+"""Base class for all BotShield bot levels."""
 
 from abc import ABC, abstractmethod
 import random
@@ -9,9 +9,9 @@ from .models import AttemptResult, BotLevel, CampaignResult
 
 
 def count_attempt(result: AttemptResult) -> str:
-    """
-    Classifies an attempt for the campaign totals: 'success', 'failed' or 'error'.
-    A block or a CAPTCHA decided by the API is a failed login, not a bot error.
+    """Classify an attempt for campaign totals: 'success', 'failed', or 'error'.
+
+    An API block or CAPTCHA challenge counts as a failed login, not a bot error.
     """
     if result.success:
         return "success"
@@ -23,7 +23,7 @@ def count_attempt(result: AttemptResult) -> str:
 
 
 class BaseBot(ABC):
-    """Abstract base class for every bot."""
+    """Abstract base class for bot implementations."""
 
     level: BotLevel
 
@@ -33,7 +33,7 @@ class BaseBot(ABC):
 
     @abstractmethod
     def run_attempt(self, username: str, password: str, **kwargs) -> AttemptResult:
-        """Runs a single login attempt against the configured target."""
+        """Run a single login attempt against the configured target."""
         pass
 
     def run_campaign(
@@ -42,7 +42,7 @@ class BaseBot(ABC):
         delay_range: tuple[float, float] = (0.0, 0.0),
         **kwargs,
     ) -> CampaignResult:
-        """Runs a campaign of several login attempts."""
+        """Run a campaign across multiple credentials."""
         start_time = time.perf_counter()
         attempts: list[AttemptResult] = []
         totals = {"success": 0, "failed": 0, "error": 0}

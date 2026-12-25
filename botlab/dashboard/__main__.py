@@ -1,6 +1,11 @@
-"""Botlab web dashboard launcher (`python -m botlab.dashboard`).
+"""
+Launcher for the Botlab command center.
 
-Run it from the same virtual environment as the CLI (with Playwright installed).
+    python -m botlab.dashboard                 # serve on http://127.0.0.1:8800
+    python -m botlab.dashboard --host 0.0.0.0 --port 9000
+
+The dashboard imports the botlab runner directly, so run it from the same
+virtual environment used for the CLI (the one with Playwright installed).
 """
 
 import argparse

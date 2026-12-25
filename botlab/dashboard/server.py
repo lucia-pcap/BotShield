@@ -1,7 +1,12 @@
-"""FastAPI backend for the Botlab web dashboard on top of ``botlab.runner``.
+"""
+FastAPI backend for the Botlab command center.
 
-It runs the bots in worker threads so the event loop is not blocked
-and streams each attempt live to the browser through Server-Sent Events (SSE).
+The dashboard is a thin presentation layer over ``botlab.runner``: every button
+in the browser maps to the same calls the CLI already makes (``run_attempt``,
+once per credential pair). Long blocking work (network + browser automation)
+runs in worker threads so the event loop stays responsive, and results are
+pushed to the browser over Server-Sent Events so a demo audience sees each
+decision land as it happens.
 """
 
 import asyncio
@@ -22,13 +27,15 @@ from ..runner import get_bot, list_levels, parse_level
 
 STATIC_DIR = Path(__file__).parent / "static"
 
-# Levels that use Playwright; the UI only enables headed mode for them.
+# Levels that drive a real browser (Playwright/Chromium). The UI uses this to
+# offer the "show the browser window" toggle only where it actually applies.
 BROWSER_LEVELS = {"L1", "L2", "L3a", "L3b"}
 
 
 class RunRequest(BaseModel):
-    """Run parameters. ``credentials`` accepts comma-separated «user:password»
-    pairs (one pair = single attempt; several = campaign).
+    """
+    Parameters of a run. ``credentials`` holds "user:pass" pairs separated by
+    commas: one pair is a single attempt, several are a campaign.
     """
 
     level: str
@@ -46,14 +53,14 @@ class RunRequest(BaseModel):
 
 
 def _bot_kwargs(req: RunRequest) -> dict[str, Any]:
-    """Translates a request into the keyword arguments ``get_bot`` expects."""
+    """Translate a request into the keyword arguments ``get_bot`` expects."""
     kwargs: dict[str, Any] = {
         "target_url": req.url,
         "api_url": req.api_url,
         "seed": req.seed,
     }
     if req.token_mode:
-        # Same rule as the CLI: only L0a can choose the token type.
+        # Same rule as the CLI: only L0a can choose its token.
         if parse_level(req.level) != BotLevel.L0A:
             raise ValueError("Token mode is only available on level L0a.")
         kwargs["token_mode"] = TokenMode(req.token_mode)
@@ -83,12 +90,12 @@ def _parse_credentials(raw: str) -> list[tuple[str, str]]:
 
 
 def _sse(event: str, data: dict[str, Any]) -> str:
-    """Formats a Server-Sent Event frame."""
+    """Format one Server-Sent Event frame."""
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
 def _attempt_payload(result: AttemptResult) -> dict[str, Any]:
-    """Serializes an attempt into the compact format the dashboard consumes."""
+    """Serialize an attempt into the compact shape the dashboard consumes."""
     return {
         "level": result.level,
         "username": result.username,
@@ -106,7 +113,7 @@ def _attempt_payload(result: AttemptResult) -> dict[str, Any]:
 
 
 class _FreshStaticFiles(StaticFiles):
-    """Static files that force the browser to revalidate its cache."""
+    """Static files that the browser must revalidate before reusing a cached copy."""
 
     async def get_response(self, path: str, scope):
         response = await super().get_response(path, scope)
@@ -115,8 +122,11 @@ class _FreshStaticFiles(StaticFiles):
 
 
 def _index_html() -> str:
-    """Returns index.html with a version mark (?v=mtime) on app.js and styles.css
-    so the browser does not reuse old cached files.
+    """
+    Returns index.html with a version stamp on its script and stylesheet URLs.
+
+    Without it a plain reload keeps running the previously cached app.js, so a
+    change to the dashboard would not show up until a hard refresh.
     """
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     for name in ("app.js", "styles.css"):
@@ -147,8 +157,11 @@ def create_app() -> FastAPI:
 
     @app.post("/api/run")
     async def api_run(req: RunRequest) -> StreamingResponse:
-        """Streams the attempts one by one over SSE (one pair = single attempt;
-        several = credential stuffing campaign).
+        """
+        Stream the attempts for the given credentials, one at a time.
+
+        The number of pairs decides what this is: a single pair is one attempt,
+        more than one is a credential-stuffing campaign.
         """
         pairs = _parse_credentials(req.credentials)
 
@@ -205,7 +218,7 @@ def create_app() -> FastAPI:
                                 "index": index + 1,
                             },
                         )
-                    # Yields control so the frame is sent to the browser.
+                    # Yield control so the frame is flushed to the browser live.
                     await asyncio.sleep(0)
             finally:
                 if hasattr(bot, "close"):

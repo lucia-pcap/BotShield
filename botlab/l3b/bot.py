@@ -1,9 +1,4 @@
-"""
-L3b bot (family held out for testing): alternative sigma-lognormal + gamma-per-digraph generator.
-
-It inherits all of L3a's execution and only changes the `Plan` generator, so that when evaluating
-the model on this held-out family the only difference from L3a is the generator.
-"""
+"""Level L3b bot (held out for testing): sigma-lognormal mouse and per-digraph gamma typing."""
 
 from typing import Any
 
@@ -15,12 +10,17 @@ from .plan import Plan
 
 class L3bBot(L3aBot):
     """
-    L3b level bot (held out for testing): Sigma-Lognormal paths (Plamondon)
-    and Gamma typing by digraph distance, executed the same way as `L3aBot`.
+    Level L3b bot (held out for testing).
+
+    Inherits all browser execution behavior from `L3aBot` (patched fingerprint, real-time
+    replay, decision capture, labeling, and speed-factor tagging) and swaps only the `Plan`
+    generator to Sigma-Lognormal mouse trajectories (Plamondon) and per-digraph Gamma
+    typing. Isolating the generator ensures evaluation measures generalization across
+    synthetic families. Accepts the same parameters as `L3aBot`.
     """
 
     level = BotLevel.L3B
 
     def _generate_plan(self, **kwargs: Any) -> Plan:
-        """Plan from the alternative generator: sigma-lognormal + gamma per digraph."""
+        """Builds an L3b `Plan` (sigma-lognormal trajectories + per-digraph gamma typing)."""
         return generate_l3b_login_plan(**kwargs)

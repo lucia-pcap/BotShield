@@ -1,8 +1,9 @@
 """
 Consistent telemetry forgery for level L4b.
 
-Builds the v1 telemetry on the real measured layout coordinates with L3b or L3a
-and returns both the JSON and the `Plan` to coordinate the real-time wait.
+Builds a synthetic `Plan` (L3b by default, or L3a) against measured DOM layout
+coordinates and returns both the SDK v1 telemetry payload and the `Plan` for
+real-time pacing.
 """
 
 from typing import Any, Optional
@@ -25,9 +26,22 @@ def forge_consistent_login_telemetry(
     viewport: tuple[int, int] = (1920, 1080),
 ) -> tuple[dict[str, Any], Plan]:
     """
-    Generates a `Plan` over the `targets` boxes ([x, y, w, h] for 'user', 'pass', 'submit')
-    with `generator_type` ('l3b' by default or 'l3a') and serializes it to the BotShield v1 contract.
-    Returns `(telemetry_payload, plan)`.
+    Generates a structured synthetic `Plan` on the real measured coordinates
+    and serializes it into a telemetry payload conforming to the BotShield v1 contract.
+
+    Args:
+        username: Username to type.
+        password: Password to type.
+        sid: Session identifier obtained from /v1/init.
+        init_token: Token issued by /v1/init.
+        targets: Dictionary of measured boxes [x, y, width, height] for 'user', 'pass', and 'submit'.
+        generator_type: Generator to use ('l3b' for sigma-lognormal or 'l3a' for min-jerk).
+        seed: Seed for stochastic reproducibility.
+        initial_mouse_pos: Initial cursor position (x, y).
+        viewport: Browser viewport size (width, height).
+
+    Returns:
+        A `(telemetry_payload, plan)` tuple where `plan` contains the actual durations.
     """
     user_box = {
         "x": targets["user"][0],
@@ -66,7 +80,7 @@ def forge_consistent_login_telemetry(
             seed=seed,
         )
     else:
-        # By default, L4b uses the L3b generator.
+        # Defaults to L3b (held-out companion attacker for L4b)
         plan = generate_l3b_login_plan(
             user_box=user_box,
             pass_box=pass_box,
@@ -84,6 +98,7 @@ def forge_consistent_login_telemetry(
         targets=targets,
     )
 
+    # Update viewport dimensions in metadata
     if "meta" in payload and "screen" in payload["meta"]:
         payload["meta"]["screen"]["viewport"] = [viewport[0], viewport[1]]
 

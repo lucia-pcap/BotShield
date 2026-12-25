@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BotShield Botlab</title>
   <script>
-    // Applies the saved theme before the first render to avoid a flicker.
+    // Apply the saved theme before first paint to avoid a flash.
     try {
       var t = localStorage.getItem("botlab-theme");
       if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
@@ -52,6 +52,7 @@
   </header>
 
   <div class="app">
+    <!-- ============ SIDE COLUMN ============ -->
     <aside class="side">
       <section class="card launch-card" aria-label="Launch attack">
         <p class="launch-target">Selected attack: <b id="launchTarget">—</b></p>
@@ -91,6 +92,7 @@
       </section>
     </aside>
 
+    <!-- ============ RESULTS ============ -->
     <main class="main">
       <section class="card setup" aria-label="Attempt parameters">
         <div class="setup-top">

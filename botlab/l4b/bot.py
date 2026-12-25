@@ -1,10 +1,4 @@
-"""
-L4b bot: consistent forgery that measures the real layout and waits in real time (consistent clock).
-
-Fixes L4a's two weaknesses: it measures the real DOM coordinates once and, after
-requesting `init_token` (t = 0), waits until `t_submit` before sending the telemetry.
-With `speed_factor != 1` the clock is no longer consistent and the attempt is flagged.
-"""
+"""Level L4b bot: browserless telemetry forgery with real layout measurement and a consistent clock."""
 
 from datetime import datetime, timezone
 import random
@@ -23,15 +17,33 @@ from ..l4a.forge import DEFAULT_USER_AGENT
 from .forge import forge_consistent_login_telemetry
 from .layout import DEFAULT_MEASURED_TARGETS, try_measure_page_layout
 
-# Reference screen: 1920 × 1080; the usable viewport is shorter because of the space taken by the bars.
+# Desktop browser viewport on a 1920x1080 screen (browser chrome accounts for the difference)
 DEFAULT_VIEWPORT = (1920, 950)
 
 
 class L4bBot(BaseBot):
     """
-    L4b level bot: browserless attacker that forges telemetry on the real measured layout
-    and respects the real-time wait until `t_submit` (consistent clock).
-    Supports `generator_type` ('l3b'/'l3a'), `speed_factor`, `auto_measure_layout`, `seed` and `label`.
+    Level L4b bot.
+
+    Browserless HTTP attacker that addresses both of L4a's weaknesses: it probes the
+    rendered login page once to measure the real element coordinates, and after
+    fetching `init_token` (t = 0) it waits in real time until `t_submit` before
+    submitting telemetry so the server-observed clock stays consistent.
+
+    Setting `speed_factor != 1` shortens the wait for testing, breaking clock
+    consistency and flagging the attempt result.
+
+    Attributes:
+        target_url: Login form or endpoint URL (e.g. http://localhost:8080/web/login).
+        api_url: Base URL of the BotShield API (e.g. http://localhost:8000/v1).
+        timeout: Maximum wait time in seconds per request.
+        speed_factor: Wait acceleration factor (1.0 = real time; other values break clock consistency).
+        generator_type: Synthetic generator to use ('l3b' by default, or 'l3a').
+        seed: Campaign seed from which per-attempt seeds are derived.
+        targets: Fixed or previously measured coordinates; measured live if None and `auto_measure_layout` is True.
+        auto_measure_layout: If True, measures the target page layout automatically.
+        viewport: Viewport size used for layout measurement and reported in telemetry.
+        label: If True, labels the session as a bot via /web/botlab before /init.
     """
 
     level = BotLevel.L4B
@@ -62,14 +74,14 @@ class L4bBot(BaseBot):
         self.auto_measure_layout = auto_measure_layout
         self.viewport = viewport
         self.label = label
-        # Error measuring the layout; None if the measurement succeeds or the coordinates are given manually.
+        # Layout measurement error (None if measured successfully or coordinates were explicitly provided)
         self.layout_error: Optional[str] = None
 
     def get_layout_targets(self) -> dict[str, list[int]]:
         """
-        Coordinates of the form elements. They are measured once from the rendered
-        page and reused; if the measurement fails, the reference ones are used
-        and the error is stored in `layout_error`.
+        Coordinates of the form elements. Measured once from the rendered page
+        and reused; if measurement fails, reference coordinates are used
+        and the error is recorded in `layout_error`.
         """
         if self.targets is None:
             if self.auto_measure_layout:
@@ -84,7 +96,7 @@ class L4bBot(BaseBot):
         return dict(self.targets)
 
     def fetch_init_token(self) -> str:
-        """Gets a fresh init_token from /v1/init."""
+        """Fetches a fresh init_token from /v1/init."""
         init_url = f"{self.api_url.rstrip('/')}/init"
         response = self.http_session.get(init_url, headers={"Accept": "application/json"}, timeout=self.timeout)
         if response.status_code != 200:
@@ -152,11 +164,7 @@ class L4bBot(BaseBot):
         return payload, plan
 
     def run_attempt(self, username: str, password: str, **kwargs) -> AttemptResult:
-        """
-        Runs an L4b attempt: resolves the layout and generates the plan before requesting `init_token`
-        (t = 0), waits until `t_submit` to send the telemetry and, if the API does not block,
-        logs in over HTTP like `login.js`.
-        """
+        """Runs a single login attempt with measured-layout forged telemetry and real-time pacing."""
         start_time = time.perf_counter()
         timestamp_iso = datetime.now(timezone.utc).isoformat()
         sid = str(uuid.uuid4())
@@ -165,14 +173,14 @@ class L4bBot(BaseBot):
         raw: dict[str, Any] = {}
 
         try:
-            # Optional labelling is not part of the plan's timing.
+            # 0. Optional session labeling (cookie bs_source=botlab:l4b), outside the plan clock
             label_info = None
             if self.label:
                 label_info = label_http_session(self.http_session, self.target_url, self.level.value, self.timeout)
                 raw["label"] = label_info
             label_note = unlabeled_note(label_info)
 
-            # Resolves the layout and prepares the plan before requesting the token so they do not count in the time measured by the server.
+            # 1-2. Layout and plan (before the token: excluded from the server's clock)
             targets = self.get_layout_targets()
             payload, plan = self._forge_telemetry(
                 username, password, sid, targets, self.rng.randint(0, 2**31 - 1)
@@ -184,12 +192,12 @@ class L4bBot(BaseBot):
                 "speed_factor": self.speed_factor,
             })
 
-            # From here on, the server measures the time.
+            # 3. Token: from this point onward the server measures elapsed time
             t_init = time.perf_counter()
             init_token = self.fetch_init_token()
             payload["init_token"] = init_token
 
-            # Consistent clock: the telemetry is sent when the simulated user presses the submit button.
+            # 4. Consistent clock: telemetry is sent when the simulated user clicks submit
             send_at = t_init + (payload["meta"]["t_submit"] / 1000.0) / self.speed_factor
             remaining = send_at - time.perf_counter()
             if remaining > 0.001:
@@ -202,13 +210,13 @@ class L4bBot(BaseBot):
             if label_note:
                 notes.append(label_note)
 
-            # Like login.js, if the API blocks the request the login is not sent.
+            # 5a. Blocked: like login.js, the login is not submitted
             if decision == "block":
                 message = "Access blocked by BotShield after telemetry evaluation"
                 return self._result(username, False, 403, message, notes, sid, init_token, decision,
                                     start_time, timestamp_iso, raw)
 
-            # Same body as login.js, with the bs_token if the API returns one.
+            # 5b. Login with the same body as login.js, plus bs_token if returned by the API
             login_payload: dict[str, Any] = {"username": username, "password": password}
             telemetry_raw = telemetry_res["raw"]
             if isinstance(telemetry_raw, dict) and telemetry_raw.get("bs_token"):

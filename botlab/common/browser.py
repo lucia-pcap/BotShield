@@ -1,7 +1,6 @@
-"""Shared helpers for the browser bots (L1, L2, L3a, L3b).
+"""Shared Playwright helpers for browser-driven bot levels (L1, L2, L3a, L3b).
 
-Intercepts the real SDK's traffic (POST /v1/telemetry and /web/login; if the API decides
-block/verify/abstain, login.js does not send the login) and handles labelling through /web/botlab.
+Provides network capture, session labeling, timed input replay, and headed-mode helpers.
 """
 
 from typing import Any, Optional
@@ -10,25 +9,26 @@ from urllib.parse import quote, urlparse
 
 from playwright.sync_api import BrowserContext, Page, Route
 
-from .base import count_attempt  # noqa: f401  (re-exported for the browser bots)
+from .base import count_attempt  # noqa: F401  (re-exported for the browser bots)
 from .config import validate_target_url
 from .models import AttemptResult, TokenMode
 
-# Synthetic HTTP code for the cases where the API blocks the attempt (same convention as L0b).
+# Synthetic HTTP status used when the API blocks the attempt (same convention as L0b).
 BLOCKED_STATUS_CODE = 403
 
-# Decisions where login.js shows a CAPTCHA instead of sending the login request.
+# Decisions after which login.js shows a CAPTCHA instead of sending the login request.
 CHALLENGE_DECISIONS = ("verify", "abstain")
 CHALLENGE_MESSAGE = "Access held by BotShield: CAPTCHA required"
 
+# Status codes with which the API explicitly rejects the telemetry.
 API_REJECTION_CODES = (401, 403, 422)
 
-# telemetryData is a global constant, not a property of window.
+# JS expression that reads the SDK sid; telemetryData is a top-level const, not a window property.
 _SDK_SID_JS = "() => (typeof telemetryData !== 'undefined' ? telemetryData.sid : null)"
 
 
 def describe_telemetry_status(status: Optional[int]) -> Optional[str]:
-    """Describes how the API handled the telemetry, or None if it accepted it."""
+    """Return a note describing how the API handled the telemetry, or None if accepted."""
     if status is None:
         return "the telemetry never reached the API"
     if 200 <= status < 300:
@@ -39,9 +39,11 @@ def describe_telemetry_status(status: Optional[int]) -> Optional[str]:
 
 
 class LoginCapture:
-    """Intercepts /v1/telemetry and /web/login on a page.
+    """Intercepts `<api>/v1/telemetry` and `/web/login` on a page.
 
-    Ignores login.js's local copy to /web/telemetry so it does not overwrite the API decision.
+    Ignores the local `/web/telemetry` copy sent by `login.js` so it cannot overwrite the
+    API decision. `/web/login` never fires when the API returns `block`, `verify`, or
+    `abstain` (the latter two prompt for a CAPTCHA that bots do not solve).
     """
 
     def __init__(self) -> None:
@@ -89,7 +91,7 @@ class LoginCapture:
 
     @property
     def decision(self) -> Optional[str]:
-        """API decision, only if the API answered with a 2xx code."""
+        """Return the API decision if the telemetry call succeeded with a 2xx status."""
         status = self.telemetry.get("status")
         response = self.telemetry.get("response")
         if status is not None and 200 <= status < 300 and isinstance(response, dict):
@@ -102,11 +104,11 @@ class LoginCapture:
 
     @property
     def challenged(self) -> bool:
-        """The API asked for a CAPTCHA and the page did not send the login."""
+        """Whether the API requested a CAPTCHA and no login request was sent."""
         return self.decision in CHALLENGE_DECISIONS and "status" not in self.login
 
     def wait_for_outcome(self, page: Page, timeout_s: float) -> None:
-        """Waits for the login response or a block/CAPTCHA decision (which prevents the login)."""
+        """Wait until `/web/login` responds or the API blocks or challenges the attempt."""
         deadline = time.monotonic() + timeout_s
         while (
             time.monotonic() < deadline
@@ -118,16 +120,17 @@ class LoginCapture:
 
 
 def label_session(context: BrowserContext, page_url: str, bot_name: str, timeout_s: float) -> dict[str, Any]:
-    """Visits /web/botlab?bot=<name> to get the bs_source cookie in the browser context.
+    """Visit `/web/botlab?bot=<name>` to set the `bs_source` cookie in this browser context.
 
-    Returns {'labeled', 'label', 'status'}; if the route returns 404, it carries on without a label.
+    Returns a dict with `labeled`, `label`, and `status`. If the route is disabled
+    (HTTP 404), the bot continues unlabeled.
     """
     parsed = urlparse(page_url)
     name = bot_name.lower()
     label_url = validate_target_url(f"{parsed.scheme}://{parsed.netloc}/web/botlab?bot={quote(name)}")
     info: dict[str, Any] = {"labeled": False, "label": f"botlab:{name}", "status": None}
     try:
-        # context.request shares the cookie store of the browser context.
+        # context.request shares the cookie jar with the browser context.
         response = context.request.get(label_url, max_redirects=0, timeout=timeout_s * 1000)
         info["status"] = response.status
         cookies = context.cookies(f"{parsed.scheme}://{parsed.netloc}/")
@@ -147,8 +150,8 @@ def build_browser_result(
     result_selector: str,
     extra_raw: Optional[dict[str, Any]] = None,
 ) -> AttemptResult:
-    """Builds the AttemptResult from the network capture and the DOM state."""
-    # When an attempt is blocked, login.js updates the result box asynchronously.
+    """Build an AttemptResult from the captured network traffic and page state."""
+    # On block, login.js writes the reason into the result box; give it a moment to do so.
     if capture.blocked:
         try:
             page.wait_for_function(
@@ -223,15 +226,18 @@ def build_browser_result(
 
 
 def place_cursor_before_navigation(page: Page, x: float, y: float) -> None:
-    """Places the cursor at (x, y) on a blank document before loading the login.
+    """Place the cursor at `(x, y)` on a blank document before loading the login page.
 
-    Prevents Chromium from emitting a synthetic pointermove at (0, 0) on load and polluting the SDK's first sample.
+    Playwright's virtual cursor starts at `(0, 0)` and Chromium often dispatches a
+    synthetic `pointermove` there on page load, causing the SDK to record a spurious
+    first sample at `(0, 0)` with a negative `t0`. Pre-positioning avoids that artifact.
     """
     page.set_content("<html><body style='margin:0;height:100vh'></body></html>")
     page.mouse.move(x, y)
 
 
-# (t_ms relative to t_zero, kind [move|mouse_down|mouse_up|key_down|key_up], x, y, key)
+# A timed action for execute_timed_actions: (t_ms, kind, x, y, key).
+# kind: move | mouse_down | mouse_up | key_down | key_up. t_ms is relative to t_zero.
 TimedAction = tuple[float, str, Optional[float], Optional[float], Optional[str]]
 
 
@@ -241,10 +247,15 @@ def execute_timed_actions(
     t_zero: float,
     speed_factor: float = 1.0,
 ) -> dict[str, float]:
-    """Replays timed actions in real time relative to t_zero (perf_counter).
+    """Replay timed actions on the page in real time (`t_zero` is a `time.perf_counter()` value).
 
-    When running late (mouse.move waits ~16.7 ms/frame), it skips intermediate moves but never clicks or keys,
-    and keeps each press's planned duration from the actual down. Returns moves_skipped and max_lag_ms.
+    Each `page.mouse.move()` waits for a rendered frame (~16.7 ms), so denser mouse
+    plans fall behind if executed literally. Two rules preserve key timing:
+    - When behind schedule, intermediate mouse moves are skipped (never clicks or keys).
+    - Every release (`mouse_up` / `key_up`) preserves its planned duration from the
+      actual press so late clicks do not collapse to ~0 ms.
+
+    Returns execution stats (`moves_skipped` and `max_lag_ms`).
     """
     ordered = sorted(actions, key=lambda a: a[0])
     speed = max(float(speed_factor), 0.1)
@@ -252,7 +263,7 @@ def execute_timed_actions(
     def due(t_ms: float) -> float:
         return t_zero + t_ms / (1000.0 * speed)
 
-    # press_id -> (planned t_ms, actual perf_counter of the down)
+    # Planned press time of each pending press and when it actually occurred.
     pressed: dict[str, tuple[float, float]] = {}
     skipped = 0
     max_lag = 0.0
@@ -294,10 +305,12 @@ def execute_timed_actions(
     return {"moves_skipped": skipped, "max_lag_ms": round(max_lag, 1)}
 
 
+# Seconds the window stays open after an attempt when the browser is visible.
 HEADED_CLOSE_DELAY_S = 1.0
 
-# Draws a virtual Playwright cursor in headed mode (the operating system does not draw it).
-# Uses pointer-events: none so it does not alter the events the page and the SDK receive.
+# Draws a dot that follows the mouse. Playwright moves a virtual cursor that the operating system
+# does not paint, so in a visible window the pointer would never be seen. The dot ignores
+# pointer events (pointer-events: none), so the page and the SDK receive the exact same events.
 _CURSOR_OVERLAY_SCRIPT = """
 (() => {
     if (window.__botlabCursor) return;
@@ -321,13 +334,13 @@ _CURSOR_OVERLAY_SCRIPT = """
 
 
 def show_cursor_if_headed(context: BrowserContext, headless: bool) -> None:
-    """In a visible browser (demos), draws the mouse position on the page. Does nothing in headless mode."""
+    """Inject a visible cursor dot when running headed (no-op in headless mode)."""
     if not headless:
         context.add_init_script(_CURSOR_OVERLAY_SCRIPT)
 
 
 def linger_if_headed(page: Page, headless: bool) -> None:
-    """In a visible browser (demos), keeps the window open for a moment so the result can be seen."""
+    """Pause briefly before closing the window in headed mode so the outcome stays visible."""
     if headless:
         return
     try:
@@ -337,7 +350,7 @@ def linger_if_headed(page: Page, headless: bool) -> None:
 
 
 def speed_note(speed_factor: float) -> Optional[str]:
-    """Note for accelerated runs: their timing is not human and must not be used as data."""
+    """Return a warning note for accelerated runs whose timing is non-human."""
     if abs(speed_factor - 1.0) < 1e-9:
         return None
     return f"accelerated ×{speed_factor:g}: non-human timing"

@@ -1,7 +1,6 @@
-"""Labelling of bot sessions for training data through /web/botlab.
+"""Server-side bot session labeling via `/web/botlab` for training data collection.
 
-The server (with BOTSHIELD_COLLECT=1) sets the cookie bs_source=botlab:<name>; it never comes from the bot's JSON.
-Browser bots use common.browser.label_session and HTTP-forged ones use label_http_session.
+HTTP bots (L0b, L4a, L4b) use `label_http_session`; browser bots use `common.browser.label_session`.
 """
 
 from typing import Any, Optional
@@ -15,7 +14,7 @@ SOURCE_COOKIE = "bs_source"
 
 
 def botlab_label_url(target_url: str, bot_name: str) -> str:
-    """URL of /web/botlab on the same host as the target website."""
+    """Build the `/web/botlab` URL on the same host as the target web application."""
     parsed = urlparse(target_url)
     return validate_target_url(f"{parsed.scheme}://{parsed.netloc}/web/botlab?bot={quote(bot_name.lower())}")
 
@@ -23,9 +22,11 @@ def botlab_label_url(target_url: str, bot_name: str) -> str:
 def label_http_session(
     session: requests.Session, target_url: str, bot_name: str, timeout_s: float
 ) -> dict[str, Any]:
-    """Visits /web/botlab with the HTTP session so it stores bs_source for /v1/init and /v1/telemetry.
+    """Visit `/web/botlab` with the bot's HTTP session to store the `bs_source` cookie.
 
-    Returns {'labeled', 'label', 'status'}; if the route returns 404, it carries on without a label.
+    The server sets the cookie (never the bot's JSON payload), which is then sent with
+    `/v1/init` and `/v1/telemetry`. Returns a dict with `labeled`, `label`, and `status`;
+    if the route is disabled (HTTP 404), the bot continues unlabeled.
     """
     info: dict[str, Any] = {"labeled": False, "label": f"botlab:{bot_name.lower()}", "status": None}
     try:
@@ -38,7 +39,7 @@ def label_http_session(
 
 
 def unlabeled_note(info: Optional[dict[str, Any]]) -> Optional[str]:
-    """Note for the result message when a label was requested but not obtained."""
+    """Return a status note when a label was requested but could not be obtained."""
     if info is None or info.get("labeled"):
         return None
     return f"unlabelled session: /web/botlab HTTP {info.get('status')}"

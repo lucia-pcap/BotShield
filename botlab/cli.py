@@ -1,4 +1,4 @@
-"""Botlab CLI: lists levels, runs attempts/campaigns and probes the API."""
+"""Command-line interface for listing levels, running attempts or campaigns, and probing the API."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ import os
 import sys
 from typing import Optional
 
-# supports running as a plain script (python cli.py) or as a module (python -m botlab)
+# Support running as a standalone script (python cli.py) or as a module (python -m botlab)
 if __package__ is None or __package__ == "":
     _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
     _PARENT_DIR = os.path.dirname(_CURRENT_DIR)
@@ -28,8 +28,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
+    # 'list' command
     subparsers.add_parser("list", help="Lists the bot levels and their status")
 
+    # 'run' command
     run_parser = subparsers.add_parser("run", help="Runs a single login attempt")
     run_parser.add_argument("--level", "-l", required=True, help="Bot level (e.g. L0a, L0b)")
     run_parser.add_argument("--username", "-u", default="demo", help="Login username (default: demo)")
@@ -45,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducibility")
     run_parser.add_argument("--json", action="store_true", help="Raw JSON output")
 
+    # 'campaign' command
     camp_parser = subparsers.add_parser("campaign", help="Runs a campaign over several credentials")
     camp_parser.add_argument("--level", "-l", required=True, help="Bot level (e.g. L0a, L0b)")
     camp_parser.add_argument("--url", default=DEFAULT_WEB_URL, help=f"Login endpoint URL (default: {DEFAULT_WEB_URL})")
@@ -66,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     camp_parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
     camp_parser.add_argument("--json", action="store_true", help="Raw JSON output")
 
+    # 'probe' command
     probe_parser = subparsers.add_parser("probe", help="Checks the API telemetry endpoint")
     probe_parser.add_argument("--level", "-l", default="L0a", help="Bot level (default: L0a)")
     probe_parser.add_argument("--api-url", default=DEFAULT_API_URL, help=f"API base URL (default: {DEFAULT_API_URL})")
@@ -73,6 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     probe_parser.add_argument("--fake-token", default=None, help="Fake token value in fake mode (L0a only)")
     probe_parser.add_argument("--json", action="store_true", help="Raw JSON output")
 
+    # 'summary' command
     subparsers.add_parser("summary", help="Shows the consolidated summary of the botlab levels")
 
     return parser
@@ -91,7 +96,7 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 
 def _token_kwargs(args: argparse.Namespace) -> dict:
-    """Bot token options. Only L0a can choose its token; the other levels reject them."""
+    """Extract token options for L0a; reject them for all other levels."""
     if not args.token_mode and not args.fake_token:
         return {}
     if parse_level(args.level) != BotLevel.L0A:
@@ -232,7 +237,7 @@ def cmd_probe(args: argparse.Namespace) -> int:
             print(f"Token mode:      {probe_result['token_mode']}")
             print(f"Session created: {'YES' if probe_result['session_created'] else 'NO'}")
             print(f"API response:    {probe_result.get('response', probe_result.get('error'))}")
-        # 0 if the API rejects the request; 1 if it accepts it; 2 if it could not be checked.
+        # Return 0 only if the API rejects the request; 1 if it accepts it; 2 if it could not be checked.
         return {"rejected": 0, "accepted": 1, "unavailable": 2}[outcome]
     except Exception as exc:
         print(f"Error probing the API: {exc}", file=sys.stderr)

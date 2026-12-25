@@ -1,9 +1,4 @@
-"""
-L3a bot: decouples the synthetic generation (minimum jerk, Bézier, Fitts and lognormal typing)
-from the execution in the browser. It measures the DOM, generates a seed-reproducible `Plan` and
-replays it in real time in Chromium with L2's patched fingerprint.
-With `speed_factor != 1`, the plan is accelerated for testing and the result is marked as non-human.
-"""
+"""Level L3a bot: synthetic minimum-jerk/Bézier/Fitts mouse and lognormal typing executor."""
 
 from datetime import datetime, timezone
 import random
@@ -31,7 +26,9 @@ from ..l2.patches import PATCHED_LAUNCH_ARGS, apply_fingerprint_patches, patched
 from .generator import generate_login_plan
 from .plan import Plan, PlanActionType
 
-# Indexed by value ("mouse_move", etc.) and not by class, because L3b defines its own PlanActionType.
+# Translation of Plan actions into the shared executor's format.
+# Indexed by value ("mouse_move", etc.) rather than by class, because L3b defines
+# its own copy of PlanActionType with the same values.
 _PLAN_KINDS = {
     PlanActionType.MOUSE_MOVE.value: "move",
     PlanActionType.MOUSE_DOWN.value: "mouse_down",
@@ -42,7 +39,7 @@ _PLAN_KINDS = {
 
 
 def plan_to_timed_actions(plan: Plan) -> list[TimedAction]:
-    """Turns a Plan (from L3a or L3b) into timed actions for `execute_timed_actions`."""
+    """Converts a Plan (from L3a or L3b) into timed actions for `execute_timed_actions`."""
     return [
         (a.t_ms, _PLAN_KINDS[a.action_type.value], a.x, a.y, a.key)
         for a in plan.actions
@@ -51,16 +48,32 @@ def plan_to_timed_actions(plan: Plan) -> list[TimedAction]:
 
 
 def random_start_position(rng: random.Random, viewport: dict[str, int]) -> tuple[float, float]:
-    """Random initial mouse position inside the window (not always the same pixel)."""
+    """Random initial mouse position inside the viewport (not always the same pixel)."""
     width, height = viewport["width"], viewport["height"]
     return (round(rng.uniform(20.0, width - 20.0), 1), round(rng.uniform(20.0, height - 20.0), 1))
 
 
 class L3aBot(BaseBot):
     """
-    L3a level bot (training family): generates synthetic psychomotor paths
-    (Fitts, minimum jerk, Bézier) and lognormal typing, and runs them in a real browser.
-    Supports `speed_factor` (1.0 = real time), `seed` for reproducibility and `label` (/web/botlab).
+    Level L3a bot (training family).
+
+    Decouples pure synthetic behavior generation from browser execution: measures the
+    live DOM element bounds, builds a seed-reproducible `Plan` using Fitts's law,
+    cubic Bézier curves, minimum-jerk velocity profiles, and lognormal typing, and
+    replays it in real time in Chromium with L2's patched fingerprint.
+
+    Setting `speed_factor != 1` accelerates replay for testing, but produces non-human
+    timings and flags the result so it is excluded from training data.
+
+    Attributes:
+        target_url: Login form URL (e.g. http://localhost:8080/web/login).
+        api_url: Base URL of the BotShield API (e.g. http://localhost:8000/v1).
+        browser_type: Playwright browser engine ('chromium' by default).
+        headless: Run without a visible browser window.
+        timeout: Maximum wait time in seconds per operation.
+        speed_factor: Plan replay acceleration factor (1.0 = real time).
+        seed: Random seed for reproducible plans.
+        label: If True, labels the session as a bot via /web/botlab before login.
     """
 
     level = BotLevel.L3A
@@ -133,7 +146,7 @@ class L3aBot(BaseBot):
         self.close()
 
     def _get_bounding_box(self, page: Page, selector: str) -> dict[str, float]:
-        """Gets the bounding box of an element on the page."""
+        """Retrieves the bounding box of an element on the page."""
         locator = page.locator(selector)
         locator.wait_for(state="visible", timeout=int(self.timeout * 1000))
         box = locator.bounding_box()
@@ -142,22 +155,15 @@ class L3aBot(BaseBot):
         return {"x": box["x"], "y": box["y"], "width": box["width"], "height": box["height"]}
 
     def _generate_plan(self, **kwargs: Any) -> Plan:
-        """
-        Generates the synthetic Plan for the attempt. It is the only point that changes between
-        generator families (L3b overrides it); the execution is identical.
-        """
+        """Builds the synthetic `Plan` for an attempt (overridden by subclasses such as L3b)."""
         return generate_login_plan(**kwargs)
 
     def execute_plan(self, page: Page, plan: Plan) -> dict[str, float]:
-        """
-        Replays the Plan in real time (scaled by speed_factor) with the shared executor.
-        """
+        """Replays the `Plan` in real time (scaled by `speed_factor`) via the shared executor."""
         return execute_timed_actions(page, plan_to_timed_actions(plan), time.perf_counter(), self.speed_factor)
 
     def run_attempt(self, username: str = "demo", password: str = "1234", **kwargs) -> AttemptResult:
-        """
-        Runs a login attempt with the family's synthetic generator.
-        """
+        """Runs a single login attempt using this family's synthetic generator."""
         start_time = time.perf_counter()
         timestamp_iso = datetime.now(timezone.utc).isoformat()
 
@@ -177,16 +183,19 @@ class L3aBot(BaseBot):
             if self.label:
                 label_info = label_session(context, self.page_url, self.level.value, self.timeout)
 
+            # 1. Place the mouse at a random initial point and load the page
             viewport = page.viewport_size or {"width": 1280, "height": 720}
             initial_mouse_pos = random_start_position(self.rng, viewport)
             place_cursor_before_navigation(page, *initial_mouse_pos)
             page.goto(self.page_url)
             page.wait_for_selector(self.user_selector)
 
+            # 2. Measure the actual layout of the elements
             user_box = self._get_bounding_box(page, self.user_selector)
             pass_box = self._get_bounding_box(page, self.pass_selector)
             submit_box = self._get_bounding_box(page, self.submit_selector)
 
+            # 3. Generate the pure synthetic Plan using the family's generator
             plan = self._generate_plan(
                 user_box=user_box,
                 pass_box=pass_box,
@@ -197,7 +206,10 @@ class L3aBot(BaseBot):
                 seed=self.rng.randint(0, 2**31 - 1),
             )
 
+            # 4. Replay the Plan in the browser
             execution = self.execute_plan(page, plan)
+
+            # 5. Wait for the login outcome or an API block
             capture.wait_for_outcome(page, self.timeout)
 
             result = build_browser_result(
@@ -259,7 +271,7 @@ class L3aBot(BaseBot):
         **kwargs,
     ) -> CampaignResult:
         """
-        Runs a campaign of several login attempts.
+        Runs a campaign of multiple login attempts.
         An API block counts as a failed login, not as a bot error.
         """
         if seed is not None:

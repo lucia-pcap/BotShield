@@ -1,7 +1,7 @@
-/* BotShield Botlab: Command Center styles.
- * Neutral slate background; colour is used to highlight the attempt results. */
+/* BotShield Botlab - command center styles.
+ * Neutral slate surfaces; colour is reserved for attempt outcomes. */
 
-/* --- typefaces (self-hosted, SIL OFL 1.1: fonts/OFL.txt) --- */
+/* ---------- fonts (self-hosted, SIL OFL 1.1: see fonts/OFL.txt) ---------- */
 @font-face {
   font-family: "Red Hat Display";
   font-style: normal;
@@ -51,7 +51,7 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* --- variables --- */
+/* ---------- tokens ---------- */
 :root {
   color-scheme: light;
   --bg: #f3f4f6;
@@ -128,7 +128,7 @@
   --btn-hover: #ffffff;
 }
 
-/* --- base --- */
+/* ---------- base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { height: 100%; }
@@ -164,7 +164,7 @@ p, dl, dd { margin: 0; }
 
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
-/* --- top bar --- */
+/* ---------- top bar ---------- */
 .topbar {
   display: flex;
   align-items: center;
@@ -245,8 +245,8 @@ p, dl, dd { margin: 0; }
   :root:not([data-theme="light"]) .icon-btn .icon-moon { display: none; }
 }
 
-/* --- intro --- */
-/* Keeps the dark background on any theme so it matches the video. */
+/* ---------- intro ---------- */
+/* Always dark, whatever the theme: it matches the video's own background. */
 .intro {
   position: fixed;
   inset: 0;
@@ -289,7 +289,7 @@ p, dl, dd { margin: 0; }
 .brand-btn:hover .brand-mark { transform: scale(1.08); }
 .brand-btn .brand-mark { transition: transform 0.15s; }
 
-/* --- app layout --- */
+/* ---------- app shell ---------- */
 .app {
   display: grid;
   grid-template-columns: 412px minmax(0, 1fr);
@@ -307,7 +307,7 @@ p, dl, dd { margin: 0; }
   min-height: 0;
 }
 
-/* Takes the remaining space so both columns have the same height. */
+/* Fills the rest of the column so both columns end on the same line. */
 .side .rail {
   display: flex;
   flex-direction: column;
@@ -315,7 +315,8 @@ p, dl, dd { margin: 0; }
   min-height: 0;
   overflow: hidden;
 }
-/* Custom bar: native scroll bars hide when idle and do not show that the list continues. */
+/* The card draws its own scrollbar: native ones are hidden while idle on
+ * platforms with overlay scrollbars, which hides the fact the list continues. */
 .rail { position: relative; }
 .rail-scroll {
   flex: 1;
@@ -373,7 +374,7 @@ p, dl, dd { margin: 0; }
 }
 .section-meta { font-size: 12px; color: var(--ink-3); }
 
-/* --- level picker --- */
+/* ---------- level picker ---------- */
 .levels { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
 
 .level-cols {
@@ -428,7 +429,7 @@ p, dl, dd { margin: 0; }
   white-space: nowrap;
 }
 
-/* --- form controls --- */
+/* ---------- form controls ---------- */
 
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field label { font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
@@ -475,7 +476,7 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
 #levelOnlyHint { margin-top: 8px; }
 
 .toggle {
-  /* Keeps the checkbox, even though it is hidden, inside its card. */
+  /* Anchors the visually hidden checkbox inside its own card. */
   position: relative;
   display: flex;
   align-items: flex-start;
@@ -516,7 +517,7 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
 .toggle.disabled .toggle-text { color: var(--ink-3); }
 .toggle:not(.disabled) #headedHint { display: none; }
 
-/* --- buttons --- */
+/* ---------- buttons ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -576,7 +577,7 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
   font-weight: 500;
 }
 
-/* --- main column --- */
+/* ---------- main column ---------- */
 .main {
   display: flex;
   flex-direction: column;
@@ -604,11 +605,12 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
 .card-meta { font-size: 12.5px; color: var(--ink-3); }
 .card-head .btn { margin-left: auto; }
 
-/* --- attempt setup --- */
+/* ---------- attempt setup ---------- */
 .setup { padding: 20px; }
 .setup h2 { margin: 18px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .setup textarea { min-height: 52px; }
 
+/* Credentials on the left, running scores against BotShield on the right. */
 .setup-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -648,6 +650,7 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
 .score-note { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .setup-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 
+/* Outcome marker: the only place outcome colour lives next to text. */
 .mark {
   display: inline-block;
   flex-shrink: 0;
@@ -657,14 +660,14 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
 }
 .mark.ok { background-color: var(--ok); }
 .mark.blocked { background-color: var(--blocked); }
-/* BotShield let the request through, but the login failed. */
+/* Let through by BotShield but the login itself failed. */
 .mark.failed { background-color: var(--failed); }
 .mark.error {
   background-color: var(--error);
   background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--surface) 2px 3.5px);
 }
 
-/* --- log --- */
+/* ---------- log ---------- */
 .log-card {
   display: flex;
   flex-direction: column;
@@ -732,6 +735,7 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
   font-weight: 500;
 }
 
+/* Notes: system messages span the data columns. */
 .row.note .text {
   grid-column: 2 / -1;
   font-family: var(--sans);
@@ -744,7 +748,7 @@ textarea { resize: vertical; min-height: 68px; line-height: 1.55; }
 .row.note .text b { font-weight: 600; color: var(--ink); }
 .row.note.is-error .text { color: var(--ink); }
 
-/* --- responsive --- */
+/* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .targets { display: none; }
 }

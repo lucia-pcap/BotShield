@@ -1,8 +1,4 @@
-"""L1 bot: default Playwright (fill, click).
-
-Real browser without fingerprint patches or evasion; it runs the page's JS
-and fills the form with `page.fill()` and `page.click()`.
-"""
+"""Level L1 bot: default unpatched Playwright (`fill`, `click`)."""
 
 from datetime import datetime, timezone
 import time
@@ -23,7 +19,7 @@ from ..common.models import AttemptResult, BotLevel, CampaignResult, TokenMode
 
 
 def resolve_page_url(target_url: str) -> str:
-    """Resolves the form's HTML URL (turns POST endpoints like /web/login into /web/)."""
+    """Resolve the HTML login page URL from a form or POST endpoint URL."""
     url = target_url.strip()
     if url.endswith("/login"):
         return url[:-len("/login")] + "/"
@@ -33,10 +29,20 @@ def resolve_page_url(target_url: str) -> str:
 
 
 class L1Bot(BaseBot):
-    """L1 bot with standard Playwright, without evasion or fingerprint patches.
+    """Level L1 bot (default Playwright without evasion).
 
-    Fills the fields with `page.fill()` and submits with `page.click()`.
-    If `label=True`, it labels the session through /web/botlab before the login.
+    Drives an unpatched browser via Playwright so the login page's SDK collects real
+    telemetry, and interacts with the form using standard `page.fill()` and
+    `page.click()` primitives.
+
+    Attributes:
+        target_url: Login page or endpoint URL (e.g. `http://localhost:8080/web/login`).
+        api_url: BotShield API base URL (e.g. `http://localhost:8000/v1`).
+        browser_type: Playwright browser engine (`chromium`, `firefox`, or `webkit`).
+        headless: Whether to run without a visible window.
+        timeout: Per-operation timeout in seconds.
+        seed: Random seed for campaign delay reproducibility.
+        label: If True, labels the session via `/web/botlab` before login.
     """
 
     level = BotLevel.L1
@@ -76,7 +82,7 @@ class L1Bot(BaseBot):
         self._in_context: bool = False
 
     def _ensure_browser(self) -> Browser:
-        """Starts Playwright and the browser if they are not running."""
+        """Initialize Playwright and launch the browser if not already running."""
         if self._browser is None or not self._browser.is_connected():
             self._playwright = sync_playwright().start()
             launcher = getattr(self._playwright, self.browser_type, self._playwright.chromium)
@@ -87,7 +93,7 @@ class L1Bot(BaseBot):
         return self._browser
 
     def close(self) -> None:
-        """Closes the browser and the Playwright instance."""
+        """Close the browser and stop the Playwright instance."""
         if self._browser is not None:
             try:
                 self._browser.close()
@@ -112,9 +118,7 @@ class L1Bot(BaseBot):
         self.close()
 
     def run_attempt(self, username: str, password: str, **kwargs) -> AttemptResult:
-        """Runs a login attempt with Playwright: loads the page, fills the fields
-        with `page.fill()`, does `page.click()` on submit and waits for the login or an API block.
-        """
+        """Run a single login attempt using standard Playwright `fill` and `click`."""
         start_time = time.perf_counter()
         timestamp_iso = datetime.now(timezone.utc).isoformat()
 
@@ -130,18 +134,22 @@ class L1Bot(BaseBot):
             show_cursor_if_headed(context, self.headless)
             page.set_default_timeout(int(self.timeout * 1000))
 
-            # Optional labelling (bs_source=botlab:l1 cookie).
+            # 1. Optional session labeling (bs_source=botlab:l1 cookie)
             if self.label:
                 label_info = label_session(context, self.page_url, self.level.value, self.timeout)
 
+            # 2. Navigate to the login page
             page.goto(self.page_url)
             page.wait_for_selector(self.user_selector)
 
+            # 3. Fill fields using default Playwright (fill)
             page.fill(self.user_selector, username)
             page.fill(self.pass_selector, password)
+
+            # 4. Submit form with standard click (click)
             page.click(self.submit_selector)
 
-            # If the API returns "block", the login request is not sent.
+            # 5. Wait for login or API block (after a block, no login request is sent)
             capture.wait_for_outcome(page, self.timeout)
 
             result = build_browser_result(
@@ -185,10 +193,7 @@ class L1Bot(BaseBot):
         delay_range: tuple[float, float] = (0.0, 0.0),
         **kwargs,
     ) -> CampaignResult:
-        """
-        Runs an optimized campaign reusing the open browser.
-        An API block counts as a failed login, not as a bot error.
-        """
+        """Run a campaign reusing a single browser instance across attempts."""
         was_open = self._browser is not None
         start_time = time.perf_counter()
         attempts: list[AttemptResult] = []

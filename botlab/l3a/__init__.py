@@ -1,7 +1,7 @@
 """
-Level L3a package of BotShield Botlab.
+BotShield Botlab level L3a package.
 
-Synthetic generator based on minimum jerk, Bézier and Fitts, with lognormal typing.
+Synthetic generator based on minimum jerk, Bézier curves, and Fitts's law, with lognormal typing.
 """
 
 from .bot import L3aBot
