@@ -73,7 +73,7 @@ class L4aBot(BaseBot):
         data = response.json()
         init_token = data.get("init_token")
         if not init_token:
-            raise RuntimeError(f"/init response without a valid init_token: {data}")
+            raise RuntimeError(f"/v1/init response missing a valid init_token: {data}")
 
         return sid, str(init_token)
 
@@ -115,7 +115,7 @@ class L4aBot(BaseBot):
         label_info: Optional[dict[str, Any]] = None
 
         try:
-            # 0. Optional session labeling (cookie bs_source=botlab:l4a)
+            # 0. Optional session labeling (bs_source=botlab:l4a cookie)
             if self.label:
                 label_info = label_http_session(self.http_session, self.target_url, self.level.value, self.timeout)
             label_note = unlabeled_note(label_info)

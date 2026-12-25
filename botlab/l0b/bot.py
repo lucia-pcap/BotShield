@@ -67,7 +67,7 @@ class L0bBot(BaseBot):
         init_url = f"{self.api_url.rstrip('/')}/init"
         validate_target_url(init_url)
 
-        # No custom User-Agent: the bot should not identify itself
+        # Uses requests' default User-Agent (no custom bot identifier)
         headers = {"Accept": "application/json"}
 
         response = self.http_session.get(init_url, headers=headers, timeout=self.timeout)
@@ -79,7 +79,7 @@ class L0bBot(BaseBot):
         data = response.json()
         init_token = data.get("init_token")
         if not init_token:
-            raise RuntimeError(f"/init response without a valid init_token: {data}")
+            raise RuntimeError(f"/v1/init response missing a valid init_token: {data}")
 
         # Same format as the SDK (crypto.randomUUID): hyphenated UUID
         sid = str(uuid.uuid4())
@@ -249,7 +249,7 @@ class L0bBot(BaseBot):
                 username=username,
                 success=False,
                 status_code=0,
-                message=f"Error in the L0b flow: {exc}",
+                message=f"Error running L0b: {exc}",
                 session_id=sid,
                 token_mode=TokenMode.REAL if init_token else TokenMode.ABSENT,
                 token=init_token,

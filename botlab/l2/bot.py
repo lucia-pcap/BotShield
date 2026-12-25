@@ -209,7 +209,7 @@ class L2Bot(BaseBot):
                 extra_raw={"label": label_info} if label_info is not None else None,
             )
             if label_info is not None and not label_info["labeled"]:
-                result.message = f"{result.message} [unlabelled session: /web/botlab HTTP {label_info['status']}]"
+                result.message = f"{result.message} [unlabeled session: /web/botlab HTTP {label_info['status']}]"
             return result
 
         except Exception as exc:

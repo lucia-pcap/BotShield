@@ -5,7 +5,7 @@ from typing import Any, Optional
 
 from ..common.config import SDK_VERSION
 
-# Standard desktop Chrome User-Agent: the bot should not identify itself
+# Standard desktop Chrome User-Agent so the bot does not identify itself
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -14,7 +14,7 @@ DEFAULT_USER_AGENT = (
 
 class TelemetryMode(str, Enum):
     """Telemetry variants for level L0b."""
-    EMPTY = "empty"        # Valid but empty telemetry
+    EMPTY = "empty"        # Schema-valid telemetry with no interaction events
     CONSTANT = "constant"  # Telemetry with constant, uniform signals
 
 

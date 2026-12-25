@@ -22,9 +22,9 @@ const OUTCOMES = {
 // Tooltip of the decision column: what each API decision means for the login.
 const DECISION_HINTS = {
   allow: "Low risk: the API lets the login through",
-  verify: "Uncertain risk or inconsistent browser: a CAPTCHA is required",
+  verify: "Uncertain risk or inconsistent browser signals: a CAPTCHA is required",
   block: "High risk: the API blocks the login",
-  abstain: "Too few keystrokes or model unavailable: no data to decide, so a CAPTCHA is required",
+  abstain: "Too few keystrokes or model unavailable: insufficient data to decide, so a CAPTCHA is required",
 };
 const NO_DECISION_HINT = "No decision: the attempt never reached the API (e.g. L0a, which the website rejects first)";
 
@@ -316,7 +316,7 @@ function postJson(url, payload) {
 /* ---------------- SSE stream reader ---------------- */
 async function streamSSE(url, payload, onEvent) {
   const res = await postJson(url, payload);
-  if (!res.ok || !res.body) throw new Error(`the server answered HTTP ${res.status}`);
+  if (!res.ok || !res.body) throw new Error(`the server returned HTTP ${res.status}`);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -505,7 +505,7 @@ $("btnStop").addEventListener("click", stopRun);
 $("btnClear").addEventListener("click", () => {
   clearLog();
   resetScores();
-  note("Log cleared. The rates are back to zero.");
+  note("Log cleared. Rates have been reset.");
 });
 
 /* ---------------- rail scrollbar ---------------- */
@@ -552,7 +552,7 @@ function syncRailFade() {
   thumb.addEventListener("pointerup", end);
   thumb.addEventListener("pointercancel", end);
 
-  // Clicking the track pages towards the click.
+  // Clicking the track scrolls one page toward the click.
   bar.addEventListener("pointerdown", (e) => {
     if (e.target !== bar) return;
     const above = e.clientY < thumb.getBoundingClientRect().top;

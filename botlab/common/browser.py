@@ -309,7 +309,7 @@ def execute_timed_actions(
 HEADED_CLOSE_DELAY_S = 1.0
 
 # Draws a dot that follows the mouse. Playwright moves a virtual cursor that the operating system
-# does not paint, so in a visible window the pointer would never be seen. The dot ignores
+# does not paint, so in a visible window the pointer would otherwise be invisible. The dot ignores
 # pointer events (pointer-events: none), so the page and the SDK receive the exact same events.
 _CURSOR_OVERLAY_SCRIPT = """
 (() => {

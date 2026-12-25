@@ -42,4 +42,4 @@ def unlabeled_note(info: Optional[dict[str, Any]]) -> Optional[str]:
     """Return a status note when a label was requested but could not be obtained."""
     if info is None or info.get("labeled"):
         return None
-    return f"unlabelled session: /web/botlab HTTP {info.get('status')}"
+    return f"unlabeled session: /web/botlab HTTP {info.get('status')}"

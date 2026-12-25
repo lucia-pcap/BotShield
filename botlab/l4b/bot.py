@@ -103,7 +103,7 @@ class L4bBot(BaseBot):
             raise RuntimeError(f"Failed to get init_token from {init_url}: code {response.status_code}")
         init_token = response.json().get("init_token")
         if not init_token:
-            raise RuntimeError(f"Unexpected response from {init_url}: it does not contain 'init_token'")
+            raise RuntimeError(f"Unexpected response from {init_url}: missing 'init_token'")
         return str(init_token)
 
     def send_telemetry(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -173,7 +173,7 @@ class L4bBot(BaseBot):
         raw: dict[str, Any] = {}
 
         try:
-            # 0. Optional session labeling (cookie bs_source=botlab:l4b), outside the plan clock
+            # 0. Optional session labeling (bs_source=botlab:l4b cookie), outside the plan clock
             label_info = None
             if self.label:
                 label_info = label_http_session(self.http_session, self.target_url, self.level.value, self.timeout)

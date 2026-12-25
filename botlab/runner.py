@@ -41,7 +41,7 @@ BOT_SPECIFICATIONS: dict[BotLevel, dict[str, Any]] = {
     },
     BotLevel.L2: {
         "name": "Chromium fingerprint + uniform typing + jitter mouse",
-        "description": "Chromium with fingerprint patches, uniform typing and linear mouse with jitter.",
+        "description": "Chromium with fingerprint patches, uniform typing, and linear mouse movement with jitter.",
     },
     BotLevel.L3A: {
         "name": "Synthetic minimum jerk + Fitts (Training)",
@@ -49,7 +49,7 @@ BOT_SPECIFICATIONS: dict[BotLevel, dict[str, Any]] = {
     },
     BotLevel.L3B: {
         "name": "Synthetic sigma-lognormal + gamma (Held-out test)",
-        "description": "Alternative generator (sigma-lognormal; gamma typing per digraph).",
+        "description": "Alternative generator (sigma-lognormal; per-digraph gamma typing).",
     },
     BotLevel.L4A: {
         "name": "Immediate browserless forgery (inconsistent clock)",
@@ -106,8 +106,7 @@ def get_bot(level: str | BotLevel, **kwargs) -> BaseBot:
 
     if bot_cls is None:
         raise NotImplementedError(
-            f"Level '{bot_level.value}' ({spec['name']}) is not implemented yet. "
-            f"The incremental development policy requires implementing and verifying one level at a time."
+            f"Level '{bot_level.value}' ({spec['name']}) is not implemented yet."
         )
 
     return bot_cls(**kwargs)

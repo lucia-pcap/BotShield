@@ -16,7 +16,7 @@ PATCHED_LOCALE = "es-ES"
 
 FINGERPRINT_PATCH_SCRIPT = """
 (() => {
-    // 1. Simulates window.chrome with runtime.
+    // 1. Mock window.chrome with runtime.
     try {
         if (!window.chrome) {
             window.chrome = {
@@ -28,7 +28,7 @@ FINGERPRINT_PATCH_SCRIPT = """
         }
     } catch (e) {}
 
-    // 2. Simulates a non-empty plugin list.
+    // 2. Mock a non-empty plugin list.
     try {
         const fakePlugins = [
             { name: "Chrome PDF Plugin", filename: "internal-pdf-viewer", description: "Portable Document Format" },
@@ -41,7 +41,7 @@ FINGERPRINT_PATCH_SCRIPT = """
         });
     } catch (e) {}
 
-    // 3. Replaces navigator.permissions.query.
+    // 3. Patch navigator.permissions.query.
     try {
         // Calling a native method without its object raises "Illegal invocation".
         const originalQuery = window.navigator.permissions.query.bind(window.navigator.permissions);

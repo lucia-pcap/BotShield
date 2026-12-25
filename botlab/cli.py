@@ -29,26 +29,26 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     # 'list' command
-    subparsers.add_parser("list", help="Lists the bot levels and their status")
+    subparsers.add_parser("list", help="List the bot levels and their status")
 
     # 'run' command
-    run_parser = subparsers.add_parser("run", help="Runs a single login attempt")
+    run_parser = subparsers.add_parser("run", help="Run a single login attempt")
     run_parser.add_argument("--level", "-l", required=True, help="Bot level (e.g. L0a, L0b)")
     run_parser.add_argument("--username", "-u", default="demo", help="Login username (default: demo)")
     run_parser.add_argument("--password", "-p", default="1234", help="Login password (default: 1234)")
     run_parser.add_argument("--url", default=DEFAULT_WEB_URL, help=f"Login endpoint URL (default: {DEFAULT_WEB_URL})")
     run_parser.add_argument("--api-url", default=DEFAULT_API_URL, help=f"API base URL (default: {DEFAULT_API_URL})")
     run_parser.add_argument("--token-mode", choices=["absent", "fake"], default=None, help="Token mode (L0a only; default: absent)")
-    run_parser.add_argument("--telemetry-mode", choices=["empty", "constant"], default="empty", help="Telemetry mode (for L0b)")
+    run_parser.add_argument("--telemetry-mode", choices=["empty", "constant"], default="empty", help="Telemetry mode (L0b only)")
     run_parser.add_argument("--speed-factor", type=float, default=1.0, help="Replay speed factor (default: 1.0)")
-    run_parser.add_argument("--label", action="store_true", help="Labels the session as a bot through /web/botlab (every level except L0a, which sends no telemetry)")
-    run_parser.add_argument("--headed", action="store_true", help="Shows the browser window (headless=False) for demos; browser levels only (L1, L2, L3a, L3b)")
+    run_parser.add_argument("--label", action="store_true", help="Label the session as a bot via /web/botlab (every level except L0a, which sends no telemetry)")
+    run_parser.add_argument("--headed", action="store_true", help="Show the browser window (headless=False) for demos; browser levels only (L1, L2, L3a, L3b)")
     run_parser.add_argument("--fake-token", default=None, help="Fake token value in fake mode (L0a only)")
     run_parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducibility")
-    run_parser.add_argument("--json", action="store_true", help="Raw JSON output")
+    run_parser.add_argument("--json", action="store_true", help="Output raw JSON")
 
     # 'campaign' command
-    camp_parser = subparsers.add_parser("campaign", help="Runs a campaign over several credentials")
+    camp_parser = subparsers.add_parser("campaign", help="Run a campaign across multiple credentials")
     camp_parser.add_argument("--level", "-l", required=True, help="Bot level (e.g. L0a, L0b)")
     camp_parser.add_argument("--url", default=DEFAULT_WEB_URL, help=f"Login endpoint URL (default: {DEFAULT_WEB_URL})")
     camp_parser.add_argument("--api-url", default=DEFAULT_API_URL, help=f"API base URL (default: {DEFAULT_API_URL})")
@@ -59,26 +59,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated credentials in user:pass format (default: basic list)",
     )
     camp_parser.add_argument("--token-mode", choices=["absent", "fake"], default=None, help="Token mode (L0a only; default: absent)")
-    camp_parser.add_argument("--telemetry-mode", choices=["empty", "constant"], default="empty", help="Telemetry mode (for L0b)")
+    camp_parser.add_argument("--telemetry-mode", choices=["empty", "constant"], default="empty", help="Telemetry mode (L0b only)")
     camp_parser.add_argument("--speed-factor", type=float, default=1.0, help="Replay speed factor (default: 1.0)")
-    camp_parser.add_argument("--label", action="store_true", help="Labels the session as a bot through /web/botlab (every level except L0a, which sends no telemetry)")
-    camp_parser.add_argument("--headed", action="store_true", help="Shows the browser window (headless=False) for demos; browser levels only (L1, L2, L3a, L3b)")
+    camp_parser.add_argument("--label", action="store_true", help="Label the session as a bot via /web/botlab (every level except L0a, which sends no telemetry)")
+    camp_parser.add_argument("--headed", action="store_true", help="Show the browser window (headless=False) for demos; browser levels only (L1, L2, L3a, L3b)")
     camp_parser.add_argument("--fake-token", default=None, help="Fake token value in fake mode (L0a only)")
     camp_parser.add_argument("--delay-min", type=float, default=0.0, help="Minimum wait in seconds between attempts")
     camp_parser.add_argument("--delay-max", type=float, default=0.0, help="Maximum wait in seconds between attempts")
     camp_parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
-    camp_parser.add_argument("--json", action="store_true", help="Raw JSON output")
+    camp_parser.add_argument("--json", action="store_true", help="Output raw JSON")
 
     # 'probe' command
-    probe_parser = subparsers.add_parser("probe", help="Checks the API telemetry endpoint")
+    probe_parser = subparsers.add_parser("probe", help="Check the API telemetry endpoint")
     probe_parser.add_argument("--level", "-l", default="L0a", help="Bot level (default: L0a)")
     probe_parser.add_argument("--api-url", default=DEFAULT_API_URL, help=f"API base URL (default: {DEFAULT_API_URL})")
     probe_parser.add_argument("--token-mode", choices=["absent", "fake"], default=None, help="Token mode (L0a only; default: absent)")
     probe_parser.add_argument("--fake-token", default=None, help="Fake token value in fake mode (L0a only)")
-    probe_parser.add_argument("--json", action="store_true", help="Raw JSON output")
+    probe_parser.add_argument("--json", action="store_true", help="Output raw JSON")
 
     # 'summary' command
-    subparsers.add_parser("summary", help="Shows the consolidated summary of the botlab levels")
+    subparsers.add_parser("summary", help="Show a consolidated summary of the botlab levels")
 
     return parser
 

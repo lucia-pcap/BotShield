@@ -60,7 +60,7 @@ class L0aBot(BaseBot):
         if mode not in cls.ALLOWED_TOKEN_MODES:
             raise ValueError(
                 f"L0a only accepts a missing or fake token (absent/fake), not '{mode.value}'. "
-                "For a real token from /init use L0b or a higher level."
+                "For a real token from /v1/init, use L0b or a higher level."
             )
         return mode
 

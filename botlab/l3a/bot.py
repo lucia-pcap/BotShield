@@ -39,7 +39,7 @@ _PLAN_KINDS = {
 
 
 def plan_to_timed_actions(plan: Plan) -> list[TimedAction]:
-    """Converts a Plan (from L3a or L3b) into timed actions for `execute_timed_actions`."""
+    """Convert a Plan (from L3a or L3b) into timed actions for `execute_timed_actions`."""
     return [
         (a.t_ms, _PLAN_KINDS[a.action_type.value], a.x, a.y, a.key)
         for a in plan.actions
@@ -66,8 +66,8 @@ class L3aBot(BaseBot):
     timings and flags the result so it is excluded from training data.
 
     Attributes:
-        target_url: Login form URL (e.g. http://localhost:8080/web/login).
-        api_url: Base URL of the BotShield API (e.g. http://localhost:8000/v1).
+        target_url: Login page or endpoint URL (e.g. `http://localhost:8080/web/login`).
+        api_url: Base URL of the BotShield API (e.g. `http://localhost:8000/v1`).
         browser_type: Playwright browser engine ('chromium' by default).
         headless: Run without a visible browser window.
         timeout: Maximum wait time in seconds per operation.
@@ -146,7 +146,7 @@ class L3aBot(BaseBot):
         self.close()
 
     def _get_bounding_box(self, page: Page, selector: str) -> dict[str, float]:
-        """Retrieves the bounding box of an element on the page."""
+        """Retrieve the bounding box of an element on the page."""
         locator = page.locator(selector)
         locator.wait_for(state="visible", timeout=int(self.timeout * 1000))
         box = locator.bounding_box()
@@ -155,15 +155,15 @@ class L3aBot(BaseBot):
         return {"x": box["x"], "y": box["y"], "width": box["width"], "height": box["height"]}
 
     def _generate_plan(self, **kwargs: Any) -> Plan:
-        """Builds the synthetic `Plan` for an attempt (overridden by subclasses such as L3b)."""
+        """Build the synthetic `Plan` for an attempt (overridden by subclasses such as L3b)."""
         return generate_login_plan(**kwargs)
 
     def execute_plan(self, page: Page, plan: Plan) -> dict[str, float]:
-        """Replays the `Plan` in real time (scaled by `speed_factor`) via the shared executor."""
+        """Replay the `Plan` in real time (scaled by `speed_factor`) via the shared executor."""
         return execute_timed_actions(page, plan_to_timed_actions(plan), time.perf_counter(), self.speed_factor)
 
     def run_attempt(self, username: str = "demo", password: str = "1234", **kwargs) -> AttemptResult:
-        """Runs a single login attempt using this family's synthetic generator."""
+        """Run a single login attempt using this family's synthetic generator."""
         start_time = time.perf_counter()
         timestamp_iso = datetime.now(timezone.utc).isoformat()
 
@@ -231,7 +231,7 @@ class L3aBot(BaseBot):
             if note:
                 result.message = f"{result.message} [{note}]"
             if label_info is not None and not label_info["labeled"]:
-                result.message = f"{result.message} [unlabelled session: /web/botlab HTTP {label_info['status']}]"
+                result.message = f"{result.message} [unlabeled session: /web/botlab HTTP {label_info['status']}]"
             return result
 
         except Exception as exc:
@@ -271,7 +271,7 @@ class L3aBot(BaseBot):
         **kwargs,
     ) -> CampaignResult:
         """
-        Runs a campaign of multiple login attempts.
+        Run a campaign of multiple login attempts.
         An API block counts as a failed login, not as a bot error.
         """
         if seed is not None:

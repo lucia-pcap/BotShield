@@ -25,7 +25,7 @@ SITE_PACKAGES=$(./.venv/bin/python -c "import site; print(site.getsitepackages()
 echo "$(dirname "$SCRIPT_DIR")" > "$SITE_PACKAGES/botlab.pth"
 
 # Install Chromium, Firefox, and Chrome browsers for Playwright
-echo "Installing Playwright browsers (chromium, firefox and chrome)"
+echo "Installing Playwright browsers (Chromium, Firefox, and Chrome)"
 ./.venv/bin/playwright install chromium firefox
 ./.venv/bin/playwright install chrome || true
 

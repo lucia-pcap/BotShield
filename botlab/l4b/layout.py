@@ -125,7 +125,7 @@ def measure_page_layout(
         if fallback_on_error:
             warnings.warn(
                 f"Could not measure the live layout from {page_url}: {exc}. "
-                "The default measured reference layout will be used.",
+                "Falling back to the default reference layout.",
                 RuntimeWarning,
                 stacklevel=2,
             )

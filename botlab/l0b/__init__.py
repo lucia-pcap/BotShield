@@ -1,5 +1,5 @@
 """
-Level L0b: real /init and valid but empty or constant telemetry.
+Level L0b: real /v1/init and schema-valid empty or constant telemetry.
 """
 
 from .bot import L0bBot

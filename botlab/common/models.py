@@ -35,7 +35,7 @@ class AttemptResult(BaseModel):
     token_mode: TokenMode = Field(default=TokenMode.ABSENT, description="Token mode used")
     token: Optional[str] = Field(default=None, description="Token sent (None if absent)")
     decision: Optional[str] = Field(default=None, description="Decision issued by the BotShield API if there was telemetry")
-    elapsed_ms: float = Field(description="Time spent on the request in milliseconds")
+    elapsed_ms: float = Field(description="Total time spent on the attempt in milliseconds")
     timestamp: str = Field(description="ISO timestamp of the attempt")
     raw_response: Optional[dict[str, Any]] = Field(default=None, description="JSON body of the response received")
 
