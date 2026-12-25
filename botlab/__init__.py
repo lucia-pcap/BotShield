@@ -1,4 +1,8 @@
-"""Botlab: bot laboratory to evaluate BotShield's detection level by level."""
+"""Botlab — modular bot evaluation harness for BotShield.
+
+Provides bot implementations across difficulty tiers (L0a-L4b) and helpers to run
+single login attempts or multi-credential campaigns.
+"""
 
 __version__ = "0.1.0"
 

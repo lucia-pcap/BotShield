@@ -1,8 +1,4 @@
-"""Web dashboard (FastAPI) for BotShield Botlab.
-
-It wraps the botlab runner to launch attempts or campaigns from the browser
-and watch the API decisions live.
-"""
+"""Interactive web dashboard (Command Center) for the BotShield Botlab."""
 
 from .server import app, create_app
 

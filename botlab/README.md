@@ -1,41 +1,41 @@
 # BotShield — `botlab`
 
-Documentation of the `botlab/` package, BotShield's bot lab. It describes how the system works, the role of each file, the five sophistication levels with eight bot variants, the interactive web dashboard and how to use it.
+Documentation for `botlab/`, BotShield's bot evaluation lab. It covers the overall architecture, the role of each file, the five sophistication levels (spanning eight bot variants), the interactive web dashboard, and installation and usage instructions.
 
 ---
 
 ## Contents
 
-1. [Acronyms](#1-acronyms)
+1. [Acronyms and abbreviations](#1-acronyms-and-abbreviations)
 2. [Overview](#2-overview)
-3. [Structure and role of each file](#3-structure-and-role-of-each-file)
+3. [Project layout and file roles](#3-project-layout-and-file-roles)
 4. [The five levels and eight bot variants](#4-the-five-levels-and-eight-bot-variants)
 5. [Web dashboard: Command Center (`dashboard/`)](#5-web-dashboard-command-center-dashboard)
-6. [Installation, configuration and usage](#6-installation-configuration-and-usage)
+6. [Installation, configuration, and usage](#6-installation-configuration-and-usage)
 7. [Glossary](#7-glossary)
 
 ---
 
-## 1. Acronyms
+## 1. Acronyms and abbreviations
 
-| Acronym | Full name | Meaning in this project |
+| Term | Full name | Role in this project |
 |---|---|---|
-| **API** | *Application Programming Interface* | Server-side service (`api/`) that analyses the user's behaviour and decides whether it looks human or bot. |
-| **CAPTCHA** | *Completely Automated Public Turing test to tell Computers and Humans Apart* | Interactive test (Cloudflare Turnstile) the site shows in doubtful cases to confirm there is a person behind it. |
-| **CLI** | *Command-Line Interface* | Text interface to run `botlab` with commands in the terminal. |
-| **CSS** | *Cascading Style Sheets* | Language that defines the look (colours, fonts and layout) of a web page. |
-| **DOM** | *Document Object Model* | Tree of visible elements of a loaded web page (text boxes, buttons and messages). |
-| **HTML** | *HyperText Markup Language* | Language that defines the content and elements of a web page. |
+| **API** | *Application Programming Interface* | Backend service (`api/`) that scores user behavior and decides whether an interaction looks human or automated. |
+| **CAPTCHA** | *Completely Automated Public Turing test to tell Computers and Humans Apart* | Interactive challenge (Cloudflare Turnstile) shown on borderline or low-evidence cases to confirm a real person is behind the request. |
+| **CLI** | *Command-Line Interface* | Text interface for running `botlab` directly from the terminal. |
+| **CSS** | *Cascading Style Sheets* | Stylesheet language controlling the visual appearance (colors, fonts, and layout) of a web page. |
+| **DOM** | *Document Object Model* | Live tree of elements in a rendered web page (text inputs, buttons, and status messages). |
+| **HTML** | *HyperText Markup Language* | Markup language defining the structure and elements of a web page. |
 | **HTTP / HTTPS** | *HyperText Transfer Protocol (Secure)* | Communication protocol between a browser or script and a web server. |
-| **JS** | *JavaScript* | Programming language that runs inside the web browser. |
-| **JSON** | *JavaScript Object Notation* | Structured text format used to send data between the browser, the bots and the API. |
-| **JWT** | *JSON Web Token* | Signed digital pass with an expiry date that the server can verify. |
-| **LAN** | *Local Area Network* | Local network (for example, the computers connected to the same classroom network). |
-| **ML** | *Machine Learning* | Statistical model trained on examples to tell human patterns from automated ones. |
-| **QWERTY** | QWERTY keyboard layout | Layout in which the first six letters of the top row spell «QWERTY». |
-| **SDK** | *Software Development Kit* | JavaScript script (`collector.js`) embedded in the login page that measures how the mouse moves and how the user types. |
-| **SSE** | *Server-Sent Events* | HTTP channel through which the dashboard server sends the browser the result of each attempt in real time. |
-| **URL** | *Uniform Resource Locator* | Full address of a web page or service. |
+| **JS** | *JavaScript* | Programming language executed inside the web browser. |
+| **JSON** | *JavaScript Object Notation* | Structured text format used to exchange payloads between the browser, the bots, and the API. |
+| **JWT** | *JSON Web Token* | Signed, expiring digital token that the server can cryptographically verify. |
+| **LAN** | *Local Area Network* | Local network (for instance, machines connected to the same classroom or lab network). |
+| **ML** | *Machine Learning* | Statistical model trained on labeled examples to distinguish human patterns from automated ones. |
+| **QWERTY** | QWERTY keyboard layout | Standard keyboard layout whose top letter row begins with `Q-W-E-R-T-Y`. |
+| **SDK** | *Software Development Kit* | Client-side JavaScript library (`collector.js`) embedded in the login page that records mouse movement and typing dynamics. |
+| **SSE** | *Server-Sent Events* | HTTP streaming channel used by the dashboard backend to push each attempt's result to the browser in real time. |
+| **URL** | *Uniform Resource Locator* | Full web address of a page or service endpoint. |
 
 ---
 
@@ -43,15 +43,15 @@ Documentation of the `botlab/` package, BotShield's bot lab. It describes how th
 
 ### 2.1 How BotShield works
 
-For an overview of the system, the telemetry and BotShield's decisions, see [the main README](../README.md#how-it-works).
+For a high-level overview of BotShield, its telemetry pipeline, and its decision logic, see the [main README](../README.md#how-it-works).
 
-### 2.2 Request flow and API security
+### 2.2 API request flow and security
 
-The circuit between the browser, the API and the client backend, including the tokens and the decision verification, is explained in the [API README](../api/README.md#2-request-flow). For the details of the checks and security measures, see its [Security](../api/README.md#6-security) section too.
+The interaction between the browser, the BotShield API, and the client backend—including token issuance and decision verification—is detailed in the [API README](../api/README.md#2-request-flow). For validation checks and security controls, see the [Security](../api/README.md#6-security) section of that document.
 
 ---
 
-## 3. Structure and role of each file
+## 3. Project layout and file roles
 
 ```mermaid
 flowchart TD
@@ -59,8 +59,8 @@ flowchart TD
     UI["Web dashboard (dashboard/)"] --> RUN
     RUN --> B_HTTP["Simple HTTP bots (L0a, L0b)"]
     RUN --> B_NAV["Basic browser bots (L1, L2)"]
-    RUN --> GEN["Human behaviour generators (Plan in ms)"]
-    GEN --> EXEC_NAV["Run in a real browser (L3a, L3b)"]
+    RUN --> GEN["Human-behavior generators (timed Plan)"]
+    GEN --> EXEC_NAV["Real-browser replay (L3a, L3b)"]
     GEN --> EXEC_FORGE["Direct JSON forgery (L4a, L4b)"]
     B_HTTP & B_NAV & EXEC_NAV & EXEC_FORGE --> COM["Shared code (common/)"]
 ```
@@ -69,13 +69,13 @@ flowchart TD
 botlab/
 ├── README.md                   # This document
 ├── pyproject.toml              # Python package metadata
-├── requirements.txt            # Required libraries
-├── setup.sh                    # Sets up the environment and the browsers
-├── __init__.py                 # Entry point when importing `botlab` from Python
-├── __main__.py                 # Entry point when running `python -m botlab`
-├── runner.py                   # Central catalogue of levels and bot creation
-├── cli.py                      # Command-line interface (terminal)
-├── common/                     # Code shared by every level
+├── requirements.txt            # Required Python dependencies
+├── setup.sh                    # Environment and Playwright browser installer
+├── __init__.py                 # Package entry point when importing `botlab`
+├── __main__.py                 # Module entry point for `python -m botlab`
+├── runner.py                   # Central level registry and bot factory
+├── cli.py                      # Command-line interface
+├── common/                     # Code shared across all levels
 │   ├── __init__.py
 │   ├── base.py
 │   ├── browser.py
@@ -87,7 +87,7 @@ botlab/
 │   ├── __main__.py
 │   ├── animated-logo.mp4
 │   ├── server.py
-│   └── static/                 # Web page, UI logic, styles, videos and fonts
+│   └── static/                 # HTML, client JS, CSS, intro videos, and fonts
 ├── l0a/                        # __init__.py, bot.py
 ├── l0b/                        # __init__.py, bot.py, telemetry.py
 ├── l1/                         # __init__.py, bot.py
@@ -100,130 +100,130 @@ botlab/
 
 ### Root files
 
-- **`setup.sh`**: creates the local virtual environment (`.venv`), installs the dependencies from `requirements.txt` and downloads the Playwright browsers.
-- **`pyproject.toml` and `requirements.txt`**: set the minimum Python version (`3.10`) and the five libraries the lab uses (`playwright`, `requests`, `pydantic`, `fastapi` and `uvicorn`).
-- **`__init__.py` and `__main__.py`**: let you use `botlab` as a library from other Python scripts or run it as a command from the terminal.
-- **`runner.py`**: registers the eight available variants with their name and description, and creates the requested bot for both the CLI and the web dashboard.
-- **`cli.py`**: handles the terminal commands (`list`, `summary`, `run`, `campaign` and `probe`), runs the matching bot and prints the result as text or JSON.
+- **`setup.sh`**: creates the local virtual environment (`.venv`), installs dependencies from `requirements.txt`, adds the repository root to the Python path via a `.pth` file, and downloads the Playwright browsers.
+- **`pyproject.toml` and `requirements.txt`**: specify the minimum Python version (`3.10`) and the five libraries used by the lab (`playwright`, `requests`, `pydantic`, `fastapi`, and `uvicorn`).
+- **`__init__.py` and `__main__.py`**: expose `botlab` both as an importable Python package and as a runnable CLI module (`python -m botlab`).
+- **`runner.py`**: registers all eight bot variants with their names and descriptions, and instantiates the requested bot for both the CLI and the web dashboard.
+- **`cli.py`**: parses terminal commands (`list`, `summary`, `run`, `campaign`, and `probe`), runs the corresponding bot, and prints results as plain text or JSON.
 
-### `common/` files
+### Files in `common/`
 
-- **`config.py`**: holds the default target server URLs, the SDK version to imitate and the check that refuses to target `/study`.
-- **`models.py`**: defines the common format of the results of a single attempt and of a multi-attempt campaign.
-- **`base.py`**: defines the common template every bot inherits from (running an attempt, a campaign loop over several credentials and classifying the results).
-- **`browser.py`**: groups the Playwright helpers for the browser bots: capturing the API responses without interfering with the page, replaying mouse and keyboard movements in real time, labelling the session and drawing a red pointer during demos (`--headed`).
-- **`labeling.py`**: handles the training label cookie for the bots that work over HTTP without a browser (`L0b`, `L4a` and `L4b`).
+- **`config.py`**: stores default target URLs, the default request timeout, the SDK version to emulate, and URL validation that blocks targeting human study endpoints (`/study`, `/web/study`).
+- **`models.py`**: defines the shared result schemas for single attempts and multi-credential campaigns.
+- **`base.py`**: provides the base class inherited by every bot (single-attempt interface, multi-credential campaign loop, and outcome classification).
+- **`browser.py`**: centralizes Playwright helpers for browser-based bots—capturing API responses without interfering with the page, replaying timed mouse and keyboard actions in real time, labeling training sessions, and rendering a red cursor overlay during live demos (`--headed`).
+- **`labeling.py`**: handles the training-label cookie for browserless HTTP bots (`L0b`, `L4a`, and `L4b`).
 
-### `dashboard/` files
+### Files in `dashboard/`
 
-- **`__main__.py` and `__init__.py`**: start the local web server when running `python -m botlab.dashboard`.
-- **`server.py`**: FastAPI server that connects the web page buttons to `runner.py` and streams the result of each attempt live through SSE.
-- **`static/index.html`, `app.js` and `styles.css`**: the dashboard UI, evasion and block rate computation, level picker, live log and light/dark theme switch.
-- **`static/logo.png`, `favicon.ico`, `intro.webm`, `intro.mp4` and `fonts/`**: graphics, full-screen intro video and locally hosted Red Hat typefaces so it works offline (`animated-logo.mp4` is the original video file).
+- **`__main__.py` and `__init__.py`**: launch the local web server when running `python -m botlab.dashboard`.
+- **`server.py`**: FastAPI backend connecting the dashboard UI to `runner.py` and streaming attempt results live over SSE.
+- **`static/index.html`, `app.js`, and `styles.css`**: dashboard interface, evasion/block rate calculations, level selector, live attempt log, and light/dark theme toggle.
+- **`static/logo.png`, `favicon.ico`, `intro.webm`, `intro.mp4`, and `fonts/`**: visual assets, fullscreen intro animation, and locally hosted Red Hat fonts so the UI works offline (`animated-logo.mp4` in `dashboard/` is the source video).
 
 ---
 
 ## 4. The five levels and eight bot variants
 
-Each variant lives in its own folder so it can be studied or changed on its own.
+Each variant lives in its own package so it can be inspected or modified independently.
 
 ### 4.1 `L0a` — Direct HTTP request without telemetry (`l0a/`)
 
-- **What it is**: simulates a brute-force script that sends the username and password to `/web/login` without opening the site or talking to the BotShield API. It can send the request with no receipt (`absent`) or with a made-up one (`fake`). It also includes a probe (`probe`) that sends empty data to the API to check that it always requires a valid pass.
-- **Why it is detected**: since it carries no genuine `bs_token` receipt from the API, the web server rejects the request before checking the password.
-- **Files**: `bot.py` implements the direct credential submission and the security probe against the API.
+- **What it does**: simulates a brute-force script that posts a username and password directly to `/web/login` without opening a browser or contacting the BotShield API. It can omit the token (`absent`) or send a fabricated one (`fake`). It also includes a security probe (`probe`) that sends a minimal payload straight to `/v1/telemetry` to verify that the API rejects requests without a valid `init_token`.
+- **Why it gets caught**: without a genuine `bs_token` signed by the API, the login backend rejects the request before even checking the password.
+- **Files**: `bot.py` implements direct credential submission and the API security probe.
 
 ### 4.2 `L0b` — HTTP request with empty or robotic telemetry (`l0b/`)
 
-- **What it is**: still no browser, but it follows the protocol steps: it requests a real pass from `/v1/init`, sends a valid JSON report to `/v1/telemetry` and uses the receipt it gets to try the login. It has two modes: `empty` (report with no keys or movement) and `constant` (keys and mouse steps repeated at identical intervals).
-- **Why it is detected**: the empty mode does not reach the minimum number of keys and is held for a CAPTCHA (`abstain`). The constant mode shows a regularity too precise to be human, which the ML model flags as a bot.
-- **Files**: `telemetry.py` builds the empty or constant JSON reports; `bot.py` coordinates the pass request, the telemetry submission and the login.
+- **What it does**: still browserless, but follows the protocol flow—it requests a real `init_token` from `/v1/init`, posts a schema-valid JSON report to `/v1/telemetry`, and, unless blocked, submits the login with the returned `bs_token`. Supports two modes: `empty` (no keystrokes or mouse events) and `constant` (keystrokes and mouse steps spaced at perfectly uniform intervals).
+- **Why it gets caught**: `empty` falls below the minimum keystroke threshold and triggers a CAPTCHA (`abstain`); `constant` exhibits mechanical regularity that the ML model flags as automated.
+- **Files**: `telemetry.py` builds the empty or constant JSON payloads; `bot.py` orchestrates `/v1/init`, `/v1/telemetry`, and login submission.
 
 ### 4.3 `L1` — Default automated browser (`l1/`)
 
-- **What it is**: opens a real Chromium browser with Playwright, loads the login page (where the genuine `collector.js` runs) and fills in the form with the direct automation functions (`fill` to type and `click` to submit).
-- **Why it is detected**: `fill` pastes the whole text at once without pressing keys (0 keyboard events) and clicks without having moved the mouse across the screen, which triggers a CAPTCHA. The browser also shows signs that it is automated.
-- **Files**: `bot.py` opens the browser, turns the login URL into the page URL and runs the direct fill.
+- **What it does**: launches a real Chromium instance via Playwright, loads the login page (running the genuine `collector.js`), and completes the form using Playwright's default primitives (`fill` and `click`).
+- **Why it gets caught**: `fill` injects the entire string at once without firing key events (0 keystrokes), and `click` fires without prior mouse movement, causing the API to abstain and trigger a CAPTCHA. The browser also exposes standard automation fingerprints.
+- **Files**: `bot.py` manages browser lifecycle, resolves the login page URL, and performs the default fill-and-click flow.
 
-### 4.4 `L2` — Disguised browser with straight lines and fixed typing (`l2/`)
+### 4.4 `L2` — Patched browser with straight-line mouse and fixed typing (`l2/`)
 
-- **What it is**: tries to hide the automation in three ways: it hides the basic signs that give away automated Chromium, moves the mouse from a corner to each field in a straight line with small random variations (*jitter*), and types letter by letter at a fixed speed.
-- **Why it is detected**: its behaviour is still mechanical: it always starts from the same point, moves at constant speed without speeding up or slowing down, clicks instantly at the exact geometric centre of each button and keeps the same rhythm between all the letters.
-- **Files**: `patches.py` applies the basic browser disguise; `motion.py` computes the straight path with small variations; `bot.py` runs the full login sequence.
+- **What it does**: attempts basic evasion on three fronts—it masks common Chromium automation signals, moves the mouse from a fixed starting point near the top-left corner (`(50, 50)`) to each field in a straight line with slight random jitter, and types character by character at a fixed cadence.
+- **Why it gets caught**: the motion remains mechanical—it always starts from the same point, travels at constant speed without acceleration or deceleration, clicks instantaneously at the exact geometric center of each element, and keeps an unnaturally uniform typing rhythm.
+- **Files**: `patches.py` applies basic fingerprint patches; `motion.py` computes linear paths with jitter; `bot.py` runs the full login sequence.
 
-### 4.5 `L3a` — Browser with human biomechanics, for training (`l3a/`)
+### 4.5 `L3a` — Browser with synthetic human biomechanics for training (`l3a/`)
 
-- **What it is**: mimics the real movement of the arm and fingers in a disguised browser. It is used to train the ML model against advanced bots.
-- **How it imitates a person**:
-  - Computes how long each movement should last from the distance and the size of the button (**Fitts's law**).
-  - Moves the mouse along smooth arcs (**Bézier curves**): it starts slowly, speeds up in the middle and slows down on arrival (**minimum jerk**).
-  - Clicks at varied points near the centre, holding the button down for a moment.
-  - Types with variable, asymmetric rhythms (lognormal distribution) and includes **key overlap** (*rollover*: pressing the next letter a moment before releasing the previous one, never pressing a key that is still down).
-- **Files**: `plan.py` defines the format of the action script in milliseconds; `generator.py` holds the mouse and keyboard maths; `bot.py` measures where the fields are on the page and replays the script in real time.
+- **What it does**: mimics realistic arm and finger dynamics inside a patched browser. This family is used to train the ML model against advanced bots.
+- **How it mimics a human**:
+  - Scales movement duration to target distance and size (**Fitts's law**).
+  - Moves the pointer along smooth curves (**cubic Bézier curves**) that accelerate smoothly and decelerate into the target (**minimum jerk**).
+  - Clicks at varied points near each target's center with realistic press-and-hold durations.
+  - Types with asymmetric, variable rhythms (lognormal distribution) and includes **key rollover** (pressing the next key slightly before releasing the previous one, without re-pressing a key that is still held down).
+- **Files**: `plan.py` defines the millisecond-level action timeline; `generator.py` implements the mouse and typing models; `bot.py` measures live DOM coordinates and replays the plan in real time.
 
-### 4.6 `L3b` — Browser with alternative biomechanics, for evaluation (`l3b/`)
+### 4.6 `L3b` — Browser with alternative biomechanics for evaluation (`l3b/`)
 
-- **What it is**: replays the same browser flow as `L3a`, but swaps the equations for other neuromuscular models. It is a **variant held out of training** used to evaluate how well the detector generalises.
+- **What it does**: runs the exact same browser execution flow as `L3a`, but swaps in a different set of neuromuscular models. It is a **held-out test variant** excluded from training to evaluate how well the detector generalizes to unseen bots.
 - **How it differs from `L3a`**:
-  - **Asymmetric mouse (Sigma-Lognormal)**: reaches top speed before halfway and spends more time braking and fine-tuning its aim on the button, with continuous direction changes.
-  - **Typing based on the physical keyboard (Gamma per digraph)**: includes a QWERTY keyboard map and takes less time to press two nearby letters (like `a` and `s`) than two distant ones or ones typed with different hands (like `q` and `m`).
-- **Files**: `keyboard_layout.py` holds the physical QWERTY map and the distances between key pairs; `generator.py` implements the Sigma-Lognormal movement and distance-based typing; `plan.py` defines the script; `bot.py` reuses the `L3a` browser and only changes the generator.
+  - **Asymmetric mouse dynamics (Sigma-Lognormal)**: reaches peak velocity before the midpoint and spends longer decelerating and refining aim over the target, with continuous curvature.
+  - **Keyboard-aware typing (per-digraph Gamma)**: incorporates a physical QWERTY map so nearby key pairs (like `a` → `s`) are typed faster than distant or cross-hand pairs (like `q` → `m`).
+- **Files**: `keyboard_layout.py` defines the QWERTY key map and inter-key distances; `generator.py` implements Sigma-Lognormal paths and distance-aware typing; `plan.py` defines the `Plan` schema for `L3b`; `bot.py` inherits `L3a`'s browser runner and swaps in the `L3b` generator.
 
-### 4.7 `L4a` — Forged human telemetry sent instantly (`l4a/`)
+### 4.7 `L4a` — Forged human telemetry sent immediately (`l4a/`)
 
-- **What it is**: drops the browser to go faster. It generates a human script in Python with the `L3a` model and translates it into the same JSON `collector.js` would send (respecting its rounding, its mouse sample filter and its password masking).
-- **Its weak points**:
-  1. **Inconsistent clock**: it requests the `init_token` and delivers the telemetry a few milliseconds later, even though the report claims it took several seconds to fill in the page.
-  2. **Made-up coordinates**: since it never loads the site, it places the clicks on fixed positions that do not match the real page layout.
-- **Files**: `forge.py` translates any movement script into the exact SDK JSON format; `bot.py` requests the pass, builds the telemetry and sends it straight away over HTTP.
+- **What it does**: drops the browser entirely for speed. Generates a human-like plan in Python using the `L3a` model and serializes it into the exact JSON format emitted by `collector.js` (matching integer rounding, mouse throttling, and password redaction).
+- **Weaknesses**:
+  1. **Inconsistent clock**: requests `init_token` and submits telemetry a few milliseconds later, even though the payload claims several seconds of interaction.
+  2. **Guessed coordinates**: because it never renders the page, clicks fall on hardcoded coordinates that do not match the live layout.
+- **Files**: `forge.py` converts a synthetic `Plan` into an SDK-compatible JSON payload; `bot.py` fetches `init_token`, forges the telemetry, and posts it immediately over HTTP.
 
-### 4.8 `L4b` — Forgery with prior layout measurement and real waiting (`l4b/`)
+### 4.8 `L4b` — Consistent forgery with live layout measurement and real-time wait (`l4b/`)
 
-- **What it is**: the most complete variant in the lab and, like `L3b`, **held out of training** to evaluate the detector. It still works over HTTP without running the SDK, but tackles the two weak points of `L4a`:
-  1. **Measures the real layout once**: before the first attempt it briefly opens the page in the background, measures the coordinates of the username and password fields and the button, keeps the measurements in memory and closes the browser.
-  2. **Consistent clock**: it prepares the whole JSON report first (by default with the `L3b` model), then requests the `init_token` and **waits for the time stated** in the report before sending it to the API.
-- **Files**: `layout.py` measures and caches the real position of the page elements (with fallback measurements if the site does not load); `forge.py` generates the telemetry over those real coordinates; `bot.py` coordinates the pass request, the real-time wait and the login.
+- **What it does**: the most sophisticated variant in the lab and—like `L3b`—a **held-out test variant** excluded from training. It still attacks over plain HTTP without running the SDK, but fixes both of `L4a`'s weaknesses:
+  1. **One-time layout measurement**: before the first attempt, it briefly opens the page headlessly to measure the exact coordinates of the username input, password input, and submit button, caches those boxes in memory, and closes the browser.
+  2. **Consistent clock**: builds the full JSON report first (using the `L3b` model by default), requests `init_token`, and **waits in real time for the declared duration** before submitting the telemetry to the API.
+- **Files**: `layout.py` measures and caches real DOM element positions (with fallback coordinates if the page cannot be loaded); `forge.py` builds the telemetry payload over those coordinates (using the `L3b` generator by default, or `L3a` if configured); `bot.py` synchronizes token issuance, real-time waiting, and login submission.
 
 ---
 
 ## 5. Web dashboard: Command Center (`dashboard/`)
 
-For live demos, `botlab` includes a local web dashboard that avoids the terminal and shows on screen how BotShield reacts to each attack.
+For live demonstrations, `botlab` includes a local web dashboard that replaces terminal commands and visualizes BotShield's response to every attack in real time.
 
-### What the UI offers
+### Interface overview
 
-- **Top bar**: shows the active site and API addresses, the connection status, a light/dark theme toggle and the logo (clicking it plays the full-screen intro animation).
-- **Left panel (selection and launch)**: lists the eight variants and shows which ones open a real browser. It includes the **Show the browser window** switch (which opens Chromium on screen with a red dot following the bot's movements) and the **Launch attempt** / **Stop** button.
-- **Right panel (parameters, rates and log)**:
-  - **Credentials**: a single `user:password` pair launches a single attempt; several comma-separated pairs (`demo:1234,admin:admin,…`) launch a campaign in sequence.
-  - **Bot behaviour**: tunes options specific to the chosen level (token mode on `L0a`, telemetry mode on `L0b`, speed factor and random seed).
-  - **Cumulative rates and log table**: shows a live row per attempt with the time, the result, the API decision and the time taken. At the top, it shows the **Evasion rate** and **Block rate** percentages.
+- **Top bar**: displays the active web and API target URLs, connection status, a light/dark theme toggle, and the logo (clicking it plays the fullscreen intro animation).
+- **Left panel (selection and launch)**: lists all eight variants and badges the ones that drive a real browser. Includes a **Show the browser window** toggle (opening Chromium with a red dot tracking the bot's cursor) and the **Launch attempt** / **Stop** button.
+- **Right panel (controls, rates, and live log)**:
+  - **Credentials**: a single `user:password` pair runs one attempt; multiple comma-separated pairs (`demo:1234,admin:admin,…`) launch a sequential credential-stuffing campaign.
+  - **Bot behavior controls**: exposes level-specific options (token mode for `L0a` and telemetry mode for `L0b`), along with speed factor and random seed.
+  - **Cumulative rates and event log**: streams a live row per attempt showing timestamp, result, level, username, API decision, latency, and session ID, alongside live **Evasion rate** and **Block rate** counters.
 
-### How the dashboard reads each result
+### How the dashboard classifies outcomes
 
-In a campaign with wrong passwords, the dashboard tells apart whether an attempt failed because of BotShield or just because the password was wrong:
+In campaigns using invalid passwords, the dashboard distinguishes between an attempt stopped by BotShield and one that bypassed BotShield but failed authentication:
 
-| Result | Colour | Meaning | Effect on the rates |
+| Outcome | Color | Meaning | Effect on rates |
 |---|---|---|---|
-| **Passed** | Green | BotShield let the bot through (`allow`) and the password was correct. | Counts towards **Evasion**. |
-| **Login failed** | Amber | BotShield let the bot through (`allow`), but the password was wrong. | Also counts towards **Evasion** (the bot fooled the detector, even if it got the password wrong). |
-| **Blocked** | Red | BotShield stopped the bot (`block`, CAPTCHA request or rejection for lack of a valid receipt). | Counts towards **Block**. |
-| **Error** | Grey | Network failure or service down; BotShield never got to evaluate the attempt. | Not counted in the rates. |
+| **Passed** | Green | BotShield allowed the bot (`allow`) and the password was correct. | Counts toward **Evasion**. |
+| **Login failed** | Amber | BotShield allowed the bot (`allow`), but the password was wrong. | Also counts toward **Evasion** (the bot fooled the detector, even though the credentials failed). |
+| **Blocked** | Red | BotShield stopped the bot (`block`, CAPTCHA challenge, or rejected for missing a valid token). | Counts toward **Block rate**. |
+| **Error** | Gray | Network failure or unreachable service; BotShield never evaluated the attempt. | Excluded from rate calculations. |
 
 ```mermaid
 flowchart LR
-    INT["Bot attempt"] --> ERR{"Network failure?"}
-    ERR -->|"Yes"| R_ERR["Error (not counted in the rates)"]
+    INT["Bot attempt"] --> ERR{"Network or service error?"}
+    ERR -->|"Yes"| R_ERR["Error (excluded from rates)"]
     ERR -->|"No"| ESC{"Did BotShield let it through?"}
-    ESC -->|"No (block or CAPTCHA)"| R_BLK["Blocked"] --> T_BLK["Counts towards Block rate"]
-    ESC -->|"Yes (allow)"| KEY{"Correct password?"}
-    KEY -->|"Yes"| R_OK["Passed"] --> T_EVA["Counts towards Evasion rate"]
+    ESC -->|"No (block, CAPTCHA, or rejected token)"| R_BLK["Blocked"] --> T_BLK["Counts toward Block rate"]
+    ESC -->|"Yes (allow)"| KEY{"Valid password?"}
+    KEY -->|"Yes"| R_OK["Passed"] --> T_EVA["Counts toward Evasion rate"]
     KEY -->|"No"| R_FAIL["Login failed"] --> T_EVA
 ```
 
 ---
 
-## 6. Installation, configuration and usage
+## 6. Installation, configuration, and usage
 
 ### 6.1 Installation
 
@@ -235,41 +235,34 @@ source .venv/bin/activate
 
 ### 6.2 Optional environment variables
 
-By default, `botlab` targets the local environment started with `api/compose.test.yaml` (see the [main README](../README.md#run-it-locally)): `http://localhost:8080/web/login` and `http://localhost:8000/v1`. Change the targets with these variables:
+By default, `botlab` targets the local Docker stack (`http://localhost:8080/web/login` and `http://localhost:8000/v1`). Override the targets with:
 
-| Variable | Use |
-|---|---|
-| `BOTSHIELD_WEB_URL` | URL of the target login endpoint. |
-| `BOTSHIELD_API_URL` | Base URL of the BotShield API. |
-| `BOTSHIELD_TIMEOUT` | Maximum wait per request in seconds (default `5.0`). |
+| Variable | Purpose | Default |
+|---|---|---|
+| `BOTSHIELD_WEB_URL` | Target login endpoint URL. | `http://localhost:8080/web/login` |
+| `BOTSHIELD_API_URL` | Base URL of the BotShield API. | `http://localhost:8000/v1` |
+| `BOTSHIELD_TIMEOUT` | Maximum timeout per request in seconds. | `5.0` |
 
-To attack a deployed server instead, behind Traefik's `/web` and `/api` prefixes:
+*(Note: `--label` applies to every level except `L0a`, which sends no telemetry. For `--label` to tag training sessions, the `web_login` server must be running with `BOTSHIELD_COLLECT=1`.)*
+
+### 6.3 Running the web dashboard
 
 ```bash
-export BOTSHIELD_WEB_URL=https://<your-server>/web/login
-export BOTSHIELD_API_URL=https://<your-server>/api/v1
+python -m botlab.dashboard                              # Opens at http://127.0.0.1:8800
+python -m botlab.dashboard --host 0.0.0.0 --port 9000   # Accessible from other machines on the LAN
 ```
 
-*(Note: for the `--label` option to label training sessions, the `web_login` server must be running with `BOTSHIELD_COLLECT=1`.)*
-
-### 6.3 Using the web dashboard
+### 6.4 Running from the command line (CLI)
 
 ```bash
-python -m botlab.dashboard                         # Opens http://127.0.0.1:8800
-python -m botlab.dashboard --host 0.0.0.0 --port 9000   # Reachable from other computers on the LAN
-```
-
-### 6.4 Using the command line (CLI)
-
-```bash
-# List the available levels and their status
+# List available levels and status
 python -m botlab list
 python -m botlab summary
 
-# Security probe against the API (checks it rejects submissions without a real pass)
+# API security probe (verifies requests without a valid init_token are rejected)
 python -m botlab probe --level L0a --token-mode fake
 
-# Single attempts
+# Run individual attempts
 python -m botlab run --level L0a --token-mode absent
 python -m botlab run --level L0b --telemetry-mode constant
 python -m botlab run --level L1 --headed
@@ -279,7 +272,7 @@ python -m botlab run --level L3b --seed 42 --headed
 python -m botlab run --level L4a --seed 42 --json
 python -m botlab run --level L4b --seed 42 --label
 
-# A campaign over several credentials
+# Run a multi-credential campaign
 python -m botlab campaign --level L3a --credentials demo:1234,admin:admin,guest:guest --headed
 ```
 
@@ -289,12 +282,12 @@ python -m botlab campaign --level L3a --credentials demo:1234,admin:admin,guest:
 
 | Term | Meaning |
 |---|---|
-| **Telemetry** | JSON report with the typing timings, mouse movements and clicks recorded during a login attempt. |
-| **`init_token`** | Single-use digital pass the API hands out when the page opens and that authorises sending one telemetry report. |
-| **`bs_token`** | Signed receipt the API hands out after evaluating the telemetry, which the login server verifies before checking the password. |
-| **Plan** | Script computed in milliseconds with the sequence of mouse movements, clicks and key presses of an attempt. |
-| **Forge** | Building the telemetry JSON report from Python without opening a web browser during the attack. |
-| **Consistent clock** | Agreement between the real time from requesting the `init_token` to sending the telemetry and the duration stated inside the report. |
-| **Rollover** | Overlap when typing fast: pressing the next key a few milliseconds before releasing the previous one. |
-| **Digraph** | Pair of letters typed one after the other; their physical distance on the keyboard affects the time it takes to go from one to the other. |
-| **Held-out variant** | Bot level (`L3b` or `L4b`) not included in the ML model training, to check whether the detector can identify new bots. |
+| **Telemetry** | JSON report containing the typing timings, mouse trajectories, and clicks recorded during a login attempt. |
+| **`init_token`** | Single-use token issued by the API on page load that authorizes submitting one telemetry report. |
+| **`bs_token`** | Signed receipt returned by the API after scoring telemetry, verified by the login backend before checking credentials. |
+| **Plan** | Millisecond-level script specifying the sequence of mouse movements, clicks, and keystrokes for an attempt. |
+| **Forging** | Constructing the SDK telemetry JSON directly in Python without opening a browser during the attack. |
+| **Consistent clock** | Agreement between the real wall-clock time elapsed from `init_token` issuance to telemetry submission and the duration declared inside the report. |
+| **Rollover** | Keystroke overlap during fast typing: pressing the next key a few milliseconds before releasing the previous one. |
+| **Digraph** | Pair of consecutive characters; their physical distance on the keyboard affects the transition time between them. |
+| **Held-out variant** | Bot level (`L3b` or `L4b`) excluded from ML training so the detector can be evaluated against previously unseen bots. |

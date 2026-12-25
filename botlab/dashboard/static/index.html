@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BotShield Botlab</title>
   <script>
-    // Applies the saved theme before the first render to avoid a flicker.
+    // Apply the saved theme before first paint to avoid a flash.
     try {
       var t = localStorage.getItem("botlab-theme");
       if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
@@ -52,6 +52,7 @@
   </header>
 
   <div class="app">
+    <!-- ============ SIDE COLUMN ============ -->
     <aside class="side">
       <section class="card launch-card" aria-label="Launch attack">
         <p class="launch-target">Selected attack: <b id="launchTarget">—</b></p>
@@ -91,6 +92,7 @@
       </section>
     </aside>
 
+    <!-- ============ RESULTS ============ -->
     <main class="main">
       <section class="card setup" aria-label="Attempt parameters">
         <div class="setup-top">
@@ -110,10 +112,11 @@
               <dt><i class="mark blocked"></i>Block rate</dt>
               <dd class="score-value" id="scoreBlock">—</dd>
               <dd class="score-note" id="scoreBlockNote">No attempts</dd>
+            </div>
           </dl>
         </div>
 
-        <h2>Bot behaviour</h2>
+        <h2>Bot behavior</h2>
         <div class="setup-grid">
           <div class="field" id="tokenField">
             <label for="tokenMode">Token</label>
@@ -138,7 +141,7 @@
             <input type="number" id="seed" placeholder="Random" />
           </div>
         </div>
-        <p class="hint" id="levelOnlyHint">The token can only be chosen on level L0a and the telemetry on level L0b.</p>
+        <p class="hint" id="levelOnlyHint">Token mode only applies to L0a, and telemetry mode only applies to L0b.</p>
       </section>
 
       <section class="card log-card">

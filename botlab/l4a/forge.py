@@ -1,9 +1,8 @@
 """
-Browserless telemetry forgery (level L4a, shared with L4b).
+Telemetry forgery module for level L4a (also reused by L4b).
 
-Turns a synthetic `Plan` into the SDK v1 JSON (`collector.js`), replicating its semantics
-(integer times, focus/blur/submit, `t_first_input`/`t_submit`, the SDK's QWERTY distances) so that
-it only differs from real telemetry in what each level measures (for L4a, the clock).
+Converts a synthetic `Plan` into the exact BotShield SDK v1 telemetry JSON
+(`web_login/static/collector.js`) without running a browser.
 """
 
 import math
@@ -22,10 +21,10 @@ DEFAULT_USER_AGENT = (
 
 DEFAULT_VIEWPORT = (1920, 950)
 
-# Page field ids that the SDK includes in the form events.
+# Page field IDs (the ones the SDK writes into form events)
 FIELD_IDS = {"user": "username", "pass": "password"}
 
-# The focus event arrives right after pointerdown; submit arrives right after pointerup.
+# The focus event arrives right after pointerdown; submit arrives right after pointerup
 FOCUS_DELAY_MS = 0.3
 SUBMIT_DELAY_MS = 1.0
 
@@ -49,7 +48,7 @@ def _sdk_category(char: str) -> str:
 
 
 def _sdk_distances(chars: list[str]) -> list[Optional[int]]:
-    """Replica of calculateDistance(): distance of each key from the previous one."""
+    """Replicates the SDK's `calculateDistance()` for consecutive keys."""
     distances: list[Optional[int]] = []
     last: Optional[tuple[float, float]] = None
     for char in chars:
@@ -113,8 +112,11 @@ def plan_to_telemetry_payload(
     viewport: tuple[int, int] = DEFAULT_VIEWPORT,
 ) -> dict[str, Any]:
     """
-    Translates the timed actions of a `Plan` into the telemetry JSON that
-    SDK v1 (collector.js) would send for that interaction.
+    Translates a `Plan` into the SDK v1 (`collector.js`) telemetry JSON payload.
+
+    Replicates SDK semantics (integer timestamps, focus/blur on field clicks,
+    `t_first_input` at first focus, `t_submit` on submit release, and SDK inter-key
+    distance rules) so forged telemetry differs only in what each level tests.
     """
     if targets is None:
         targets = {
@@ -129,7 +131,7 @@ def plan_to_telemetry_payload(
     mouse_downs, mouse_ups = of("mouse_down"), of("mouse_up")
     key_downs, key_ups = of("key_down"), of("key_up")
 
-    # 1. Clicks [down, up, x, y, button, pointer type, field], grouped by field.
+    # 1. Clicks [down, up, x, y, button, pointer type, field], paired by field
     clicks: list[tuple[float, float, Optional[str]]] = []  # (down, up, field) unrounded
     clicks_payload: list[list[Any]] = []
     for md in mouse_downs:
@@ -138,9 +140,9 @@ def plan_to_telemetry_payload(
         clicks.append((md.t_ms, up_t, md.field))
         clicks_payload.append([round(md.t_ms), round(up_t), round(md.x or 0), round(md.y or 0), 0, "mouse", md.field])
 
-    # 2. Keys [down, up, category, distance].
-    # Each key_up matches a single key_down: if a character repeats, the second press
-    # must not be matched with the release of the first.
+    # 2. Keys [down, up, category, distance]
+    # Each key_up belongs to one key_down only: with a repeated character, the second press
+    # must not be paired with the release of the first one
     pending_ups = sorted(key_ups, key=lambda u: u.t_ms)
 
     def key_up_time(kd) -> float:
@@ -157,10 +159,10 @@ def plan_to_telemetry_payload(
         [round(k.t_ms), round(key_up_time(k)), _sdk_category(k.key or ""), d]
         for k, d in zip(user_downs, user_dist)
     ]
-    # Password: hidden category 'K' and no distance, for privacy.
+    # Password: hidden category 'K' and no distance (privacy)
     keys_pass = [[round(k.t_ms), round(key_up_time(k)), "K", None] for k in pass_downs]
 
-    # 3. Form events: focus/blur when clicking each field, data input and submit.
+    # 3. Form events: focus/blur when clicking each field, inputs, and submission
     form_events: list[list[Any]] = []
     focused: Optional[str] = None
     for down_t, _, field in clicks:
@@ -232,15 +234,17 @@ def plan_to_telemetry_payload(
 
 def mouse_start_rng(seed: Optional[int]) -> random.Random:
     """
-    Random generator for the initial mouse position, independent from the plan's.
-    Reusing the same seed made both draw the same first number and
-    correlated `mouse.x0` with the initial delay `mouse.t0` in the forged telemetry.
+    Random generator for the initial mouse position, independent of the plan generator.
+
+    The plan generators create their own random.Random(seed). Reusing that same seed here made
+    both draw the same first number, so mouse.x0 and the initial delay (mouse.t0) were
+    perfectly correlated in the forged telemetry.
     """
     return random.Random() if seed is None else random.Random(f"mouse-start:{seed}")
 
 
 def random_mouse_start(rng: random.Random, viewport: tuple[int, int] = DEFAULT_VIEWPORT) -> tuple[float, float]:
-    """Random initial mouse position inside the window (not always the same pixel)."""
+    """Random initial mouse position inside the viewport (not always the same pixel)."""
     return (round(rng.uniform(20.0, viewport[0] - 20.0), 1), round(rng.uniform(20.0, viewport[1] - 20.0), 1))
 
 

@@ -1,7 +1,7 @@
 """
-Level L4a package of BotShield Botlab.
+BotShield Botlab level L4a package.
 
-Browserless telemetry forgery, sent immediately and with an inconsistent clock.
+Browserless telemetry forgery, sent immediately with an inconsistent clock.
 """
 
 from .bot import L4aBot

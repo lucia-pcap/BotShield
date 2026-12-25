@@ -1,14 +1,11 @@
-"""v1 telemetry generator for L0b (format of api/models/telemetry.py).
-
-Variants: 'empty' (no interactions) and 'constant' (artificially uniform typing and mouse).
-"""
+"""Schema-valid v1 telemetry generators (`empty` and `constant`) for level L0b."""
 
 from enum import Enum
 from typing import Any, Optional
 
 from ..common.config import SDK_VERSION
 
-# Common desktop Chrome User-Agent; it does not specifically identify the bot.
+# Standard desktop Chrome User-Agent so the bot does not identify itself
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -17,8 +14,8 @@ DEFAULT_USER_AGENT = (
 
 class TelemetryMode(str, Enum):
     """Telemetry variants for level L0b."""
-    EMPTY = "empty"
-    CONSTANT = "constant"
+    EMPTY = "empty"        # Schema-valid telemetry with no interaction events
+    CONSTANT = "constant"  # Telemetry with constant, uniform signals
 
 
 def build_empty_telemetry(
@@ -26,7 +23,7 @@ def build_empty_telemetry(
     init_token: str,
     sdk_version: str = SDK_VERSION,
 ) -> dict[str, Any]:
-    """Builds a valid telemetry payload but with no interaction events."""
+    """Build a schema-valid v1 telemetry payload with no interaction events."""
     return {
         "v": 1,
         "sid": sid,
@@ -89,10 +86,11 @@ def build_constant_telemetry(
     key_interval: float = 80.0,
     sdk_version: str = SDK_VERSION,
 ) -> dict[str, Any]:
-    """Builds valid telemetry with constant, periodic signals (fixed rhythm).
+    """Build a schema-valid v1 telemetry payload with periodic, constant-rate signals.
 
-    Follows collector.js: the first username key has distance None, the password
-    uses category 'K' without distance and the mouse ends exactly at the click point.
+    Mirrors the real SDK (`collector.js`): the first username keystroke has no distance,
+    password keystrokes use category `'K'` with no distance, and the straight-line mouse
+    trajectory ends at the exact submit click point.
     """
     targets = {
         "user": (400, 200, 250, 35),
@@ -103,17 +101,18 @@ def build_constant_telemetry(
     user_keys = []
     current_time = 100.0
 
+    # Username field keystrokes with a fixed uniform cadence
     for i in range(n_user_keys):
         t_down = current_time
         t_up = current_time + key_press_duration
-        # Like the SDK, the first key has no previous key and its distance is None.
+        # As in the SDK, the first key has no preceding key, so its distance is None
         user_keys.append([round(t_down, 1), round(t_up, 1), "L", None if i == 0 else 1])
         current_time = t_up + key_interval
 
     pass_keys = []
-    current_time += 100.0  # fixed pause between fields
+    current_time += 100.0  # Fixed pause between fields
 
-    # 'K': the SDK hides the key category in the password field.
+    # Password field keystrokes with a fixed uniform cadence ('K': the SDK hides the category)
     for _ in range(n_pass_keys):
         t_down = current_time
         t_up = current_time + key_press_duration
@@ -122,10 +121,13 @@ def build_constant_telemetry(
 
     submit_time = current_time + 100.0
 
+    # Constant click at the exact center of the submit button
     sx, sy, sw, sh = targets["submit"]
     click_x, click_y = sx + sw // 2, sy + sh // 2
 
-    # Straight path with one sample every 16 ms; its origin is adjusted so it ends at the click point.
+    # Straight-line movement at constant velocity to the click point:
+    # samples every 16 ms with the same integer displacement, and the starting point
+    # is adjusted so the trajectory ends exactly at the click
     mouse_samples = 10
     step_dx = round((click_x - 300) / mouse_samples)
     step_dy = round((click_y - 200) / mouse_samples)
@@ -145,7 +147,7 @@ def build_constant_telemetry(
         ["blur", round(user_keys[-1][1] + 20.0, 1) if user_keys else 200.0, "username"],
         ["focus", round(pass_keys[0][0] - 20.0, 1) if pass_keys else 300.0, "password"],
         ["blur", round(pass_keys[-1][1] + 20.0, 1) if pass_keys else 500.0, "password"],
-        # The SDK records how the form was submitted: "click" or "enter".
+        # The SDK records how the form was submitted: "click" or "enter"
         ["submit", round(submit_time, 1), "click"],
     ]
 
@@ -208,7 +210,7 @@ def build_telemetry(
     init_token: str,
     **kwargs,
 ) -> dict[str, Any]:
-    """Builds the telemetry payload for the given mode ('empty' or 'constant')."""
+    """Build an L0b telemetry payload for the requested mode (`empty` or `constant`)."""
     mode_enum = TelemetryMode(mode) if isinstance(mode, str) else mode
     if mode_enum == TelemetryMode.CONSTANT:
         return build_constant_telemetry(sid=sid, init_token=init_token, **kwargs)

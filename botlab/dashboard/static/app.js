@@ -1,5 +1,6 @@
-/* BotShield Botlab dashboard client.
- * Parses the SSE stream by hand because /api/run is POST (EventSource only supports GET). */
+/* BotShield Botlab - command center client logic.
+ * Talks to the FastAPI backend, parses Server-Sent Events by hand (the attack
+ * endpoints are POST, so EventSource is not an option) and renders results. */
 
 "use strict";
 
@@ -10,6 +11,7 @@ const BROWSER_LEVELS = new Set(["L1", "L2", "L3a", "L3b"]);
 const TOKEN_LEVEL = "L0a";
 const TELEMETRY_LEVEL = "L0b";
 
+// What happened to an attempt, from the shield's point of view.
 const OUTCOMES = {
   success: { cls: "ok", label: "Passed", stat: "success" },
   failed: { cls: "failed", label: "Login failed", stat: "failed" },
@@ -17,20 +19,24 @@ const OUTCOMES = {
   error: { cls: "error", label: "Error", stat: "errors" },
 };
 
+// Tooltip of the decision column: what each API decision means for the login.
 const DECISION_HINTS = {
   allow: "Low risk: the API lets the login through",
-  verify: "Uncertain risk or inconsistent browser: a CAPTCHA is required",
+  verify: "Uncertain risk or inconsistent browser signals: a CAPTCHA is required",
   block: "High risk: the API blocks the login",
-  abstain: "Too few keystrokes or model unavailable: no data to decide, so a CAPTCHA is required",
+  abstain: "Too few keystrokes or model unavailable: insufficient data to decide, so a CAPTCHA is required",
 };
 const NO_DECISION_HINT = "No decision: the attempt never reached the API (e.g. L0a, which the website rejects first)";
 
-// Patterns of the login page messages, to tell BotShield blocks apart from service errors.
+// The login page words every refusal that comes from BotShield this way.
 const SHIELD_DENIAL = /^\s*access (denied|blocked|held)/i;
+// ...and this way when it could not reach BotShield at all: no verdict was given.
 const SERVICE_ERROR = /^\s*service error/i;
 
-// «Blocked»: stopped by BotShield (decision != allow or a denial message).
-// «Login failed»: BotShield let it through, but the credentials were wrong.
+// "Blocked" means BotShield kept the bot out: the API decided anything other
+// than "allow" (block, verify, abstain...) or the login page refused access on
+// BotShield's behalf. "Login failed" is what is left: BotShield let the
+// attempt through and the login failed on its own (wrong credentials).
 function classify(a) {
   if (a.success || a.outcome === "success") return OUTCOMES.success;
   if (a.outcome === "error" || SERVICE_ERROR.test(a.message || "")) return OUTCOMES.error;
@@ -45,17 +51,18 @@ const state = {
   levels: [],
   running: false,
   controller: null,
-  // Cumulative since the page was loaded or the log was cleared.
+  // Every attempt logged since the page loaded or the log was last cleared.
   scores: newTally(),
 };
 
-/* --- scores --- */
+/* ---------------- scores ---------------- */
 function pct(n, d) {
   return `${Math.round((100 * n) / d)} %`;
 }
 
-// Excludes errors (no verdict). A failed login counts as an evasion
-// because BotShield let it through.
+// Errors never reached a verdict from BotShield, so they are left out. An
+// attempt counts as an evasion whenever BotShield let it through, even if the
+// login then failed on its own (wrong credentials): the bot beat the model.
 function renderScores() {
   const s = state.scores;
   const evaded = s.success + s.failed;
@@ -72,7 +79,7 @@ function resetScores() {
   renderScores();
 }
 
-/* --- formatting --- */
+/* ---------------- formatting ---------------- */
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
@@ -105,10 +112,10 @@ function el(tag, className, text) {
   return node;
 }
 
-/* --- log --- */
+/* ---------------- log ---------------- */
 function appendRow(row) {
   const c = $("console");
-  // Only auto-scroll the log if the user is already near the bottom.
+  // Only follow the tail if the reader has not scrolled up to inspect a row.
   const pinned = c.scrollHeight - c.scrollTop - c.clientHeight < 48;
   c.appendChild(row);
   if (pinned) c.scrollTop = c.scrollHeight;
@@ -150,7 +157,7 @@ function logAttempt(a) {
   const sid = el("span", "soft", a.session_id ? a.session_id.slice(0, 8) : "—");
   if (a.session_id) sid.title = a.session_id;
   row.appendChild(sid);
-  // Only errors show the detailed message; the rest is already clear from the columns.
+  // The verdict and the decision column already say what happened; only an error needs its text.
   if (a.message && classify(a) === OUTCOMES.error) {
     row.appendChild(el("span", "detail", a.message));
   }
@@ -162,7 +169,7 @@ function clearLog() {
   c.querySelectorAll(".row").forEach((r) => r.remove());
 }
 
-/* --- level picker --- */
+/* ---------------- level picker ---------------- */
 async function loadLevels() {
   try {
     const res = await fetch("/api/levels");
@@ -181,6 +188,7 @@ async function loadLevels() {
     renderLevels();
     const ready = state.levels.filter((l) => l.ready);
     $("levelCount").textContent = `${ready.length} of ${state.levels.length} available`;
+    // Preselect the first runnable level for an immediate demo.
     if (ready.length) selectLevel(ready[0].level);
     setStatus("live", "Connected");
     note("Ready. Pick a level and launch an attempt.");
@@ -238,6 +246,7 @@ function selectLevel(level) {
   $("headed").disabled = !info.browser;
   if (!info.browser) $("headed").checked = false;
 
+  // Each of these options belongs to a single level; elsewhere it is switched off.
   const usesToken = level === TOKEN_LEVEL;
   $("tokenMode").disabled = !usesToken;
   $("tokenField").classList.toggle("is-off", !usesToken);
@@ -247,7 +256,7 @@ function selectLevel(level) {
   syncRailFade();
 }
 
-// Arrow-key navigation through the group of available levels.
+// Arrow keys move through the radio group, skipping levels that cannot run.
 $("levels").addEventListener("keydown", (e) => {
   const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
   if (!step) return;
@@ -260,13 +269,13 @@ $("levels").addEventListener("keydown", (e) => {
   next.focus();
 });
 
-/* --- status indicator --- */
+/* ---------------- status indicator ---------------- */
 function setStatus(mode, text) {
   $("statusDot").className = "status-dot" + (mode ? " " + mode : "");
   $("statusText").textContent = text;
 }
 
-/* --- request payloads --- */
+/* ---------------- request payloads ---------------- */
 function basePayload() {
   const seedRaw = $("seed").value.trim();
   return {
@@ -277,6 +286,8 @@ function basePayload() {
     speed_factor: parseFloat($("speedFactor").value) || 1.0,
     seed: seedRaw === "" ? null : parseInt(seedRaw, 10),
     headed: $("headed").checked,
+    // One "user:pass" pair is a single attempt, several are a campaign; the
+    // server tells them apart.
     credentials: $("credentials").value.trim(),
     delay_min: 0,
     delay_max: 0,
@@ -302,10 +313,10 @@ function postJson(url, payload) {
   });
 }
 
-/* --- SSE stream reader --- */
+/* ---------------- SSE stream reader ---------------- */
 async function streamSSE(url, payload, onEvent) {
   const res = await postJson(url, payload);
-  if (!res.ok || !res.body) throw new Error(`the server answered HTTP ${res.status}`);
+  if (!res.ok || !res.body) throw new Error(`the server returned HTTP ${res.status}`);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -335,12 +346,13 @@ function streamFailed(e) {
   });
 }
 
-/* --- run --- */
+/* ---------------- run ---------------- */
 async function runAttempt() {
   if (!guard()) return;
   const p = basePayload();
   setRunning(true, "Launching…");
-  // Own tally: the server's «failed» mixes BotShield blocks with failed logins.
+  // Tallied here rather than taken from the server, whose "failed" total mixes
+  // BotShield blocks with logins that failed for other reasons.
   const tally = newTally();
   try {
     await streamSSE("/api/run", p, (event, d) => {
@@ -375,7 +387,7 @@ async function runAttempt() {
   }
 }
 
-/* --- controls --- */
+/* ---------------- controls ---------------- */
 function guard() {
   if (state.running) return false;
   if (!state.level) {
@@ -396,7 +408,7 @@ function stopRun() {
   note("Stopped. An attempt that was already running may still finish on the server.");
 }
 
-/* --- theme --- */
+/* ---------------- theme ---------------- */
 function currentTheme() {
   const set = document.documentElement.dataset.theme;
   if (set) return set;
@@ -417,18 +429,19 @@ $("btnTheme").addEventListener("click", () => {
   try {
     localStorage.setItem("botlab-theme", next);
   } catch (e) {
-    /* localStorage unavailable; the theme only lasts for this session */
+    /* storage unavailable: the choice just lasts for this page view */
   }
   syncThemeButton();
 });
 
-/* --- intro --- */
+/* ---------------- intro ---------------- */
 const INTRO_SOURCES = [
   ["/static/intro.webm", "video/webm"],
   ["/static/intro.mp4", "video/mp4"],
 ];
 
-// Plays the intro full screen; it can be skipped with a click/key or if the video fails.
+// Plays the logo animation over the whole page, then fades back to the dashboard.
+// Any click or key skips it, and so does a browser that cannot play the video.
 function playIntro() {
   const root = document.documentElement;
   const box = $("intro");
@@ -465,7 +478,7 @@ function playIntro() {
       finish();
     }
   };
-  // Avoids leaving the screen stuck on black if the video does not start.
+  // Never leave a black screen in front of the dashboard if playback does not start.
   const stalled = setTimeout(() => {
     if (video.currentTime === 0) finish();
   }, 4000);
@@ -483,18 +496,20 @@ function playIntro() {
   video.play().catch(finish);
 }
 
+// Only on request: clicking the logo in the top bar.
 $("btnIntro").addEventListener("click", playIntro);
 
-/* --- event wiring --- */
+/* ---------------- wiring ---------------- */
 $("btnRun").addEventListener("click", runAttempt);
 $("btnStop").addEventListener("click", stopRun);
 $("btnClear").addEventListener("click", () => {
   clearLog();
   resetScores();
-  note("Log cleared. The rates are back to zero.");
+  note("Log cleared. Rates have been reset.");
 });
 
-/* --- side scroll bar --- */
+/* ---------------- rail scrollbar ---------------- */
+// Positions the custom scrollbar thumb and the bottom fade of the rail.
 function syncRailFade() {
   const sc = document.querySelector(".rail-scroll");
   const bar = $("railBar");
@@ -537,7 +552,7 @@ function syncRailFade() {
   thumb.addEventListener("pointerup", end);
   thumb.addEventListener("pointercancel", end);
 
-  // Click on the track: scroll one page towards the clicked point.
+  // Clicking the track scrolls one page toward the click.
   bar.addEventListener("pointerdown", (e) => {
     if (e.target !== bar) return;
     const above = e.clientY < thumb.getBoundingClientRect().top;

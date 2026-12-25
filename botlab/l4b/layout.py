@@ -1,8 +1,8 @@
 """
-Real layout measurement for level L4b through a headless Playwright probe.
+Live DOM layout measurement for level L4b.
 
-Gets the on-screen coordinates of `#username`, `#password` and the submit button so the
-forged telemetry matches the real DOM.
+Uses a headless Playwright probe to read the exact bounding boxes of the login
+form elements so forged telemetry matches the rendered page.
 """
 
 from typing import Any, Optional
@@ -11,7 +11,7 @@ import warnings
 from ..common.config import validate_target_url
 from ..l1.bot import resolve_page_url
 
-# Reference coordinates measured on web_login with a 1920 × 1080 viewport.
+# Reference coordinates measured on web_login with a 1920x1080 viewport
 DEFAULT_MEASURED_TARGETS: dict[str, list[int]] = {
     "user": [810, 468, 300, 43],
     "pass": [810, 553, 300, 43],
@@ -24,12 +24,12 @@ DEFAULT_SELECTORS: dict[str, str] = {
     "submit": "button[type='submit']",
 }
 
-# Cache to avoid opening the browser on every attempt.
+# In-memory cache to avoid launching the browser on repeated attempts
 _LAYOUT_CACHE: dict[str, dict[str, list[int]]] = {}
 
 
 def clear_layout_cache() -> None:
-    """Clears the layout measurement cache."""
+    """Clears the in-memory cache of layout measurements."""
     _LAYOUT_CACHE.clear()
 
 
@@ -67,9 +67,19 @@ def measure_page_layout(
     fallback_on_error: bool = True,
 ) -> dict[str, list[int]]:
     """
-    Measures with headless Playwright the `[x, y, width, height]` boxes of the elements (`user`, `pass`,
-    `submit`) at `target_url` for the given `viewport`, with a cache per URL and viewport.
-    If it fails and `fallback_on_error` is True, returns `DEFAULT_MEASURED_TARGETS` with a warning.
+    Measures the coordinates and dimensions of the form elements directly
+    on the target web page using headless Playwright.
+
+    Args:
+        target_url: URL of the login form or endpoint.
+        selectors: Dictionary of CSS selectors ('user', 'pass', 'submit').
+        viewport: Viewport resolution (width, height).
+        timeout: Maximum wait time in seconds.
+        use_cache: If True, reuses prior measurements for the same URL and viewport.
+        fallback_on_error: If True, returns the reference layout on connection errors.
+
+    Returns:
+        Dictionary of [x, y, width, height] boxes for 'user', 'pass', and 'submit'.
     """
     valid_url = validate_target_url(target_url)
     page_url = resolve_page_url(valid_url)
@@ -115,7 +125,7 @@ def measure_page_layout(
         if fallback_on_error:
             warnings.warn(
                 f"Could not measure the live layout from {page_url}: {exc}. "
-                "The default measured reference layout will be used.",
+                "Falling back to the default reference layout.",
                 RuntimeWarning,
                 stacklevel=2,
             )

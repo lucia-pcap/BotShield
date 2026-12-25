@@ -1,8 +1,4 @@
-"""L0b bot: real /init and valid but empty or constant telemetry.
-
-Gets a real `init_token` from /v1/init, sends empty or constant telemetry to /v1/telemetry
-and, if the API does not block the request, POSTs the login.
-"""
+"""Level L0b bot: real `/v1/init` with empty or constant telemetry."""
 
 from datetime import datetime, timezone
 import time
@@ -18,9 +14,20 @@ from .telemetry import DEFAULT_USER_AGENT, TelemetryMode, build_telemetry
 
 
 class L0bBot(BaseBot):
-    """L0b bot: gets a real init_token from /v1/init, sends empty or constant telemetry
-    to /v1/telemetry and, unless it gets 'block', runs the login.
-    If `label=True`, it labels the session by visiting /web/botlab before /init.
+    """Level L0b bot (real `/v1/init` with empty or constant telemetry).
+
+    Obtains a single-use `init_token` from `/v1/init`, creates a session (`sid`), and
+    posts a schema-valid telemetry payload to `/v1/telemetry` populated with either no
+    interactions (`empty`) or artificially uniform typing and mouse motion (`constant`).
+    Unless the API returns `block`, it then submits the login request.
+
+    Attributes:
+        target_url: Login endpoint URL (e.g. `http://localhost:8080/web/login`).
+        api_url: BotShield API base URL (e.g. `http://localhost:8000/v1`).
+        telemetry_mode: Payload variant (`TelemetryMode.EMPTY` or `TelemetryMode.CONSTANT`).
+        timeout: Per-request timeout in seconds.
+        seed: Random seed for reproducibility.
+        label: If True, labels the session via `/web/botlab` before `/v1/init`.
     """
 
     level = BotLevel.L0B
@@ -49,13 +56,18 @@ class L0bBot(BaseBot):
         self.label = label
 
     def fetch_init_token(self) -> tuple[str, str]:
-        """Requests a fresh init_token from /v1/init and generates a unique sid (UUID).
-        Returns `(sid, init_token)`; raises RuntimeError if /init fails.
+        """Request a fresh `init_token` from `/v1/init` and generate a new session ID (`sid`).
+
+        Returns:
+            A `(sid, init_token)` tuple.
+
+        Raises:
+            RuntimeError: If the API fails to respond or rejects initialization.
         """
         init_url = f"{self.api_url.rstrip('/')}/init"
         validate_target_url(init_url)
 
-        # Without a custom User-Agent, Requests' default value is sent.
+        # Uses requests' default User-Agent (no custom bot identifier)
         headers = {"Accept": "application/json"}
 
         response = self.http_session.get(init_url, headers=headers, timeout=self.timeout)
@@ -67,9 +79,9 @@ class L0bBot(BaseBot):
         data = response.json()
         init_token = data.get("init_token")
         if not init_token:
-            raise RuntimeError(f"/init response without a valid init_token: {data}")
+            raise RuntimeError(f"/v1/init response missing a valid init_token: {data}")
 
-        # Same format as the SDK (crypto.randomUUID): UUID with dashes.
+        # Same format as the SDK (crypto.randomUUID): hyphenated UUID
         sid = str(uuid.uuid4())
         return sid, str(init_token)
 
@@ -79,9 +91,7 @@ class L0bBot(BaseBot):
         init_token: str,
         telemetry_mode: Optional[TelemetryMode | str] = None,
     ) -> dict[str, Any]:
-        """Sends valid telemetry (EMPTY or CONSTANT) to /v1/telemetry and returns
-        `{"status_code", "decision", "raw"}`.
-        """
+        """Post a schema-valid telemetry payload to `/v1/telemetry` and return the API response."""
         effective_mode = (
             TelemetryMode(telemetry_mode)
             if telemetry_mode
@@ -123,9 +133,7 @@ class L0bBot(BaseBot):
         telemetry_mode: Optional[TelemetryMode | str] = None,
         **kwargs,
     ) -> AttemptResult:
-        """Runs the L0b flow: GET /v1/init, POST /v1/telemetry (empty or constant)
-        and, if the decision is not 'block', POST to the login.
-        """
+        """Run a single L0b login attempt (init, telemetry submission, and login)."""
         start_time = time.perf_counter()
         timestamp_iso = datetime.now(timezone.utc).isoformat()
         effective_mode = (
@@ -140,13 +148,15 @@ class L0bBot(BaseBot):
         label_info: Optional[dict[str, Any]] = None
 
         try:
-            # Optional labelling (bs_source=botlab:l0b cookie).
+            # 0. Optional session labeling (bs_source=botlab:l0b cookie)
             if self.label:
                 label_info = label_http_session(self.http_session, self.target_url, self.level.value, self.timeout)
             label_note = unlabeled_note(label_info)
 
+            # 1. Real session token acquisition
             sid, init_token = self.fetch_init_token()
 
+            # 2. Send telemetry to the BotShield API
             telemetry_resp = self.send_telemetry(
                 sid=sid,
                 init_token=init_token,
@@ -156,6 +166,7 @@ class L0bBot(BaseBot):
             telemetry_status = telemetry_resp.get("status_code")
             telemetry_raw = telemetry_resp.get("raw")
 
+            # 3. Block check: if BotShield decides 'block', do not proceed with login
             if api_decision == "block":
                 elapsed_ms = (time.perf_counter() - start_time) * 1000.0
                 return AttemptResult(
@@ -175,7 +186,8 @@ class L0bBot(BaseBot):
                                   **({"label": label_info} if label_info is not None else {})},
                 )
 
-            # Same body as login.js: credentials and optional bs_token if the API returns one.
+            # 4. Submit login to the web endpoint with the same body as login.js:
+            # credentials only, plus bs_token if the API returns one
             headers = {
                 "Content-Type": "application/json",
                 "User-Agent": DEFAULT_USER_AGENT,
@@ -203,8 +215,8 @@ class L0bBot(BaseBot):
             is_ok = bool(login_res.status_code == 200 and isinstance(data, dict) and data.get("ok") is True)
             msg = data.get("message", "") if isinstance(data, dict) else login_res.text
 
-            # Like the SDK, if the API rejects the telemetry the login carries on anyway.
-            # It is noted so the rejection is not mistaken for a decision about the login.
+            # Like the SDK, if the API rejects the telemetry the login still proceeds,
+            # but this is recorded so it is not confused with an API decision
             if telemetry_status != 200:
                 msg = f"{msg} [telemetry rejected by the API: HTTP {telemetry_status}]"
             if label_note:
@@ -237,7 +249,7 @@ class L0bBot(BaseBot):
                 username=username,
                 success=False,
                 status_code=0,
-                message=f"Error in the L0b flow: {exc}",
+                message=f"Error running L0b: {exc}",
                 session_id=sid,
                 token_mode=TokenMode.REAL if init_token else TokenMode.ABSENT,
                 token=init_token,

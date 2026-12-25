@@ -1,9 +1,8 @@
 """
 Intermediate representation (Plan) for level L3b of BotShield Botlab.
 
-Represents, audits and serializes synthetic interaction actions and timings
-(sigma-lognormal and gamma typing per digraph) decoupled from their
-execution in the browser.
+Represents, audits, and serializes synthetic interaction actions and timings
+(sigma-lognormal and per-digraph gamma typing) decoupled from browser execution.
 """
 
 from enum import Enum
@@ -22,7 +21,18 @@ class PlanActionType(str, Enum):
 
 
 class PlanAction(BaseModel):
-    """Single timed action inside a `Plan` (move, click, key or pause)."""
+    """
+    Single timed action within a Plan.
+
+    Attributes:
+        action_type: Action type (movement, click, key, pause).
+        t_ms: Timestamp in milliseconds relative to the start of the plan.
+        x: Cursor X coordinate (if applicable).
+        y: Cursor Y coordinate (if applicable).
+        key: Character or key to press (if applicable).
+        field: Name of the affected form field or element ('user', 'pass', 'submit').
+        metadata: Contextual information or kinematic parameters.
+    """
     action_type: PlanActionType
     t_ms: float = Field(ge=0.0, description="Timestamp in ms relative to the start of the plan")
     x: Optional[float] = Field(default=None, description="Horizontal X coordinate")
@@ -34,9 +44,9 @@ class PlanAction(BaseModel):
 
 class Plan(BaseModel):
     """
-    Complete interaction plan of a bot.
+    Complete interaction plan for a bot.
 
-    Holds a chronologically ordered sequence of timed actions.
+    Contains a chronologically ordered sequence of timed actions.
     """
     actions: list[PlanAction] = Field(default_factory=list, description="Ordered list of actions")
     seed: Optional[int] = Field(default=None, description="Seed that generated the plan")

@@ -1,9 +1,10 @@
-"""Entry point for `python -m botlab [list|run|campaign|probe|summary]`."""
+"""Entry point for running Botlab via `python -m botlab [list|run|campaign|probe|summary]`."""
 
 import os
 import sys
 
-# adds the parent directory to sys.path so it can run from the repo root or from botlab/
+# Ensure the parent directory is in sys.path so execution works
+# both from the repository root and from inside botlab/.
 _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PARENT_DIR = os.path.dirname(_CURRENT_DIR)
 if _PARENT_DIR not in sys.path:

@@ -1,8 +1,9 @@
 """
-Pure synthetic generator for level L3a (training family).
+Pure synthetic behavior generator for level L3a (training family).
 
-From DOM boxes, credentials and a seed, it builds a `Plan` based on:
-Fitts's law (duration), cubic Bézier curves (path), minimum jerk (speed) and lognormal typing.
+Given element bounds, credentials, and a seed, builds a timed `Plan` combining
+Fitts's law, cubic Bézier trajectories, minimum-jerk velocity modulation
+(Flash & Hogan, 1985), and lognormal typing timings.
 """
 
 import math
@@ -14,9 +15,16 @@ from .plan import Plan, PlanAction, PlanActionType
 
 def minimum_jerk_step(tau: float) -> float:
     """
-    Minimum-jerk time modulation (Flash & Hogan, 1985) for tau in [0, 1]:
-    s(tau) = 10*tau^3 - 15*tau^4 + 6*tau^5.
-    Zero speed and acceleration at both ends, with a symmetric peak at tau = 0.5.
+    Time-modulation function of the minimum-jerk model (Flash & Hogan, 1985).
+
+    Minimizes the third derivative of position (jerk) over the movement.
+    For tau in [0, 1], evaluates the polynomial s(tau) = 10*tau^3 - 15*tau^4 + 6*tau^5.
+
+    Properties:
+        s(0) = 0, s(1) = 1.
+        s'(0) = 0, s'(1) = 0 (zero velocity at both endpoints).
+        s''(0) = 0, s''(1) = 0 (zero acceleration at both endpoints).
+        Symmetric bell-shaped velocity profile peaking at tau = 0.5.
     """
     if tau <= 0.0:
         return 0.0
@@ -69,8 +77,14 @@ def fitts_movement_time(
     rng: Optional[random.Random] = None,
 ) -> float:
     """
-    Movement time according to Fitts's law (Shannon): MT = a + b * log2(1 + D / W),
-    where D is the distance, W the target width, `a` the base time and `b` the slope (ms/bit).
+    Computes the estimated movement time according to Fitts's law (Shannon formulation):
+        MT = a + b * log2(1 + D / W)
+
+    where:
+        D: Euclidean distance between the origin and the target.
+        W: target width or characteristic dimension along the direction of movement.
+        a: base time / intercept (preparation and final homing).
+        b: psychomotor processing rate (empirical slope in ms/bit).
     """
     if rng is None:
         rng = random.Random()
@@ -78,7 +92,7 @@ def fitts_movement_time(
     target_width = max(1.0, target_width)
     index_of_difficulty = math.log2(1.0 + max(0.0, distance) / target_width)
 
-    # Small random variation between trials.
+    # Small realistic stochastic variation between trials
     noise_a = rng.gauss(0.0, 15.0)
     noise_b = rng.gauss(0.0, 10.0)
 
@@ -86,7 +100,7 @@ def fitts_movement_time(
     b = max(80.0, b_slope_ms + noise_b)
 
     mt = a + b * index_of_difficulty
-    # Physiological lower bound for voluntary movements.
+    # Physiological lower bound for voluntary movements
     return max(180.0, mt)
 
 
@@ -98,7 +112,7 @@ def generate_bezier_control_points(
 ) -> tuple[tuple[float, float], tuple[float, float]]:
     """
     Generates control points P1 and P2 for a cubic Bézier curve
-    with natural, gentle curvature and arching between P0 and P3.
+    with gentle, natural curvature between P0 and P3.
     """
     dx = p3[0] - p0[0]
     dy = p3[1] - p0[1]
@@ -107,17 +121,20 @@ def generate_bezier_control_points(
     if dist < 1e-4:
         return (p0, p3)
 
-    # Unit tangent vector and unit normal vector.
+    # Unit tangent vector and orthogonal unit normal
     ux = dx / dist
     uy = dy / dist
     nx = -uy
     ny = ux
 
+    # Curvature side selection (+1 or -1)
     side = 1.0 if rng.random() < 0.5 else -1.0
+
+    # Stochastic lateral deviation amplitude
     c1 = rng.uniform(curvature_range[0], curvature_range[1])
     c2 = rng.uniform(curvature_range[0], curvature_range[1])
 
-    # Slight longitudinal asymmetry.
+    # Slight longitudinal asymmetry
     t1 = 0.33 + rng.uniform(-0.06, 0.06)
     t2 = 0.66 + rng.uniform(-0.06, 0.06)
 
@@ -141,8 +158,12 @@ def generate_mouse_trajectory(
     rng: Optional[random.Random] = None,
 ) -> tuple[list[PlanAction], float]:
     """
-    Generates a mouse path combining Fitts (duration), cubic Bézier (geometry)
-    and minimum jerk (speed). Returns the `MOUSE_MOVE` actions and the final timestamp.
+    Generates a complete kinematic mouse trajectory combining:
+    1. Fitts's law to compute total duration T.
+    2. Cubic Bézier curve for spatial geometry.
+    3. Minimum jerk for temporal velocity and acceleration profiles.
+
+    Returns the list of PlanAction(MOUSE_MOVE) actions and the final timestamp.
     """
     if rng is None:
         rng = random.Random()
@@ -195,7 +216,7 @@ def sample_lognormal(
     return max(min_val, min(max_val, val))
 
 
-# Interval between releasing a key and pressing it again (ms).
+# Gap between releasing a key and pressing the same key again (ms)
 SAME_KEY_GAP_MS = (20.0, 60.0)
 
 
@@ -206,9 +227,11 @@ def delay_until_released(
     rng: random.Random,
 ) -> float:
     """
-    Delays `down_t` if the key for `char` is still pressed according to `release_t`.
-    Rollover between different keys is human, but repeating the same key
-    before releasing it triggers auto-repeat in the browser and the SDK discards it.
+    Returns the press time of `char`, delayed if its key is still down at `down_t`.
+
+    Rollover between different keys is human, but the same key cannot be pressed again before
+    it is released: the browser would report an auto-repeat and the SDK would drop the key.
+    `release_t` maps each key (lowercase character) to its last release time.
     """
     released = release_t.get(char.lower())
     if released is None or down_t > released:
@@ -227,16 +250,19 @@ def generate_typing_actions(
     sigma_flight: float = 0.28,
 ) -> tuple[list[PlanAction], float]:
     """
-    Generates keyboard actions for `text` with lognormal distributions for the hold (keydown->keyup)
-    and the flight (keydown->keydown). Bounds the times to >= 52 ms (above FAST_MS = 50 ms)
-    and models rollover between different keys.
+    Generates keyboard actions to type `text` using lognormal distributions:
+    - Hold time: duration the key remains pressed (keydown -> keyup).
+    - Flight time: interval between consecutive key presses (keydown(i) -> keydown(i+1)).
+
+    Ensures no duration drops below 52 ms to respect human-detection thresholds
+    (FAST_MS = 50 ms) and models realistic key overlap (rollover).
     """
     if rng is None:
         rng = random.Random()
 
     actions: list[PlanAction] = []
     current_down_t = start_t_ms
-    # Last release of each physical key, so it is not pressed again too early.
+    # Release time of each physical key, to avoid pressing it again while it is still down
     release_t: dict[str, float] = {}
 
     for i, char in enumerate(text):
@@ -280,6 +306,7 @@ def generate_typing_actions(
             current_down_t += flight_time
             current_down_t = delay_until_released(current_down_t, text[i + 1], release_t, rng)
 
+    # The end of the typing sequence is the last keyup
     last_up_t = max((a.t_ms for a in actions if a.action_type == PlanActionType.KEY_UP), default=start_t_ms)
     return actions, last_up_t
 
@@ -291,7 +318,7 @@ def sample_element_target_point(
 ) -> tuple[float, float]:
     """
     Samples a natural target point inside an element's bounding box,
-    concentrated near the centre through a truncated normal distribution.
+    concentrated near the center via a truncated normal distribution.
     """
     x = box.get("x", 0.0)
     y = box.get("y", 0.0)
@@ -301,12 +328,14 @@ def sample_element_target_point(
     cx = x + w * 0.5
     cy = y + h * 0.5
 
+    # Standard deviation proportional to width and height
     sigma_x = w * 0.15
     sigma_y = h * 0.15
 
     dx = rng.gauss(0.0, sigma_x)
     dy = rng.gauss(0.0, sigma_y)
 
+    # Clamp to stay within the safe margins of the element
     max_dx = w * (0.5 - margin_ratio)
     max_dy = h * (0.5 - margin_ratio)
 
@@ -325,16 +354,15 @@ def generate_login_plan(
     seed: Optional[int] = None,
 ) -> Plan:
     """
-    Builds a complete login `Plan` (username, password and submit)
-    combining Fitts + Bézier + minimum-jerk paths, clicks and lognormal typing
-    with transition pauses between fields.
+    Builds a complete L3a login `Plan` covering username entry, password entry,
+    and submit click with Fitts/Bézier/minimum-jerk mouse paths and lognormal typing.
     """
     rng = random.Random(seed)
     plan = Plan(seed=seed, generator_name="L3a (min-jerk, bezier, fitts, lognormal)")
 
-    t_current = 50.0 + rng.uniform(20.0, 60.0)  # initial delay after page load
+    t_current = 50.0 + rng.uniform(20.0, 60.0)  # Brief initial delay after page load
 
-    # Username field.
+    # 1. Movement to the username field
     target_user = sample_element_target_point(user_box, rng)
     user_width = user_box.get("width", 150.0)
     user_moves, t_current = generate_mouse_trajectory(
@@ -347,21 +375,26 @@ def generate_login_plan(
     for m in user_moves:
         plan.add_action(m)
 
+    # Pause before clicking the username field
     t_current += rng.uniform(40.0, 90.0)
+    # Click on the username field
     click_dur = sample_lognormal(80.0, 0.20, rng, min_val=50.0, max_val=150.0)
     plan.add_action(PlanAction(action_type=PlanActionType.MOUSE_DOWN, t_ms=t_current, x=target_user[0], y=target_user[1], field="user"))
     t_current += click_dur
     plan.add_action(PlanAction(action_type=PlanActionType.MOUSE_UP, t_ms=t_current, x=target_user[0], y=target_user[1], field="user"))
 
+    # Pause before starting to type the username
     t_current += sample_lognormal(160.0, 0.25, rng, min_val=80.0, max_val=350.0)
 
+    # 2. Username typing
     user_keys, t_current = generate_typing_actions(username, "user", t_current, rng=rng)
     for k in user_keys:
         plan.add_action(k)
 
-    # Password field.
+    # 3. Username -> password transition
     t_current += sample_lognormal(320.0, 0.28, rng, min_val=180.0, max_val=550.0)
 
+    # Movement to the password field
     target_pass = sample_element_target_point(pass_box, rng)
     pass_width = pass_box.get("width", 150.0)
     pass_moves, t_current = generate_mouse_trajectory(
@@ -374,21 +407,25 @@ def generate_login_plan(
     for m in pass_moves:
         plan.add_action(m)
 
+    # Click on the password field
     t_current += rng.uniform(40.0, 90.0)
     click_dur = sample_lognormal(80.0, 0.20, rng, min_val=50.0, max_val=150.0)
     plan.add_action(PlanAction(action_type=PlanActionType.MOUSE_DOWN, t_ms=t_current, x=target_pass[0], y=target_pass[1], field="pass"))
     t_current += click_dur
     plan.add_action(PlanAction(action_type=PlanActionType.MOUSE_UP, t_ms=t_current, x=target_pass[0], y=target_pass[1], field="pass"))
 
+    # Pause before typing the password
     t_current += sample_lognormal(160.0, 0.25, rng, min_val=80.0, max_val=350.0)
 
+    # 4. Password typing
     pass_keys, t_current = generate_typing_actions(password, "pass", t_current, rng=rng)
     for k in pass_keys:
         plan.add_action(k)
 
-    # Submit button.
+    # 5. Password -> submit button transition
     t_current += sample_lognormal(300.0, 0.25, rng, min_val=160.0, max_val=500.0)
 
+    # Movement to the submit button
     target_submit = sample_element_target_point(submit_box, rng)
     submit_width = submit_box.get("width", 100.0)
     submit_moves, t_current = generate_mouse_trajectory(
@@ -401,8 +438,10 @@ def generate_login_plan(
     for m in submit_moves:
         plan.add_action(m)
 
+    # Preparation pause before clicking submit
     t_current += sample_lognormal(120.0, 0.25, rng, min_val=60.0, max_val=250.0)
 
+    # 6. Submit click
     click_dur = sample_lognormal(85.0, 0.20, rng, min_val=50.0, max_val=160.0)
     plan.add_action(PlanAction(action_type=PlanActionType.MOUSE_DOWN, t_ms=t_current, x=target_submit[0], y=target_submit[1], field="submit"))
     t_current += click_dur

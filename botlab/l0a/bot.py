@@ -1,4 +1,4 @@
-"""L0a bot: direct HTTP without JavaScript, with a fake or missing token; creates no session."""
+"""Level L0a bot: direct HTTP login without JavaScript or session initialization."""
 
 from datetime import datetime, timezone
 import time
@@ -11,14 +11,23 @@ from ..common.models import AttemptResult, BotLevel, TokenMode
 
 
 class L0aBot(BaseBot):
-    """L0a bot: direct HTTP requests to the login without JavaScript or /init.
+    """Level L0a bot (direct HTTP, no JavaScript).
 
-    Sends a missing or fake `bs_token` to the login form; it never creates a real session.
+    Posts credentials directly to the login endpoint with either no `bs_token` or a
+    fabricated one. Never calls `/v1/init` and never creates a BotShield session.
+
+    Attributes:
+        target_url: Login endpoint URL (e.g. `http://localhost:8080/web/login`).
+        api_url: BotShield API base URL (e.g. `http://localhost:8000/v1`).
+        token_mode: Token mode (`TokenMode.ABSENT` or `TokenMode.FAKE`).
+        fake_token: Token value sent when `token_mode` is `TokenMode.FAKE`.
+        timeout: Per-request timeout in seconds.
+        seed: Random seed for campaign delay reproducibility.
     """
 
     level = BotLevel.L0A
 
-    # L0a only accepts a missing or fake token: a real one requires going through /init (L0b or above).
+    # L0a only accepts a missing or fake token: a real token requires going through /init (L0b or above)
     ALLOWED_TOKEN_MODES = (TokenMode.ABSENT, TokenMode.FAKE)
 
     def __init__(
@@ -42,12 +51,16 @@ class L0aBot(BaseBot):
 
     @classmethod
     def _check_token_mode(cls, token_mode: TokenMode | str) -> TokenMode:
-        """Checks that the token mode is 'absent' or 'fake'; raises ValueError otherwise."""
+        """Validate that `token_mode` is allowed for L0a (`absent` or `fake`).
+
+        Raises:
+            ValueError: If the mode is neither `absent` nor `fake`.
+        """
         mode = TokenMode(token_mode)
         if mode not in cls.ALLOWED_TOKEN_MODES:
             raise ValueError(
                 f"L0a only accepts a missing or fake token (absent/fake), not '{mode.value}'. "
-                "For a real token from /init use L0b or a higher level."
+                "For a real token from /v1/init, use L0b or a higher level."
             )
         return mode
 
@@ -59,7 +72,7 @@ class L0aBot(BaseBot):
         fake_token: Optional[str] = None,
         **kwargs,
     ) -> AttemptResult:
-        """Runs a direct HTTP login attempt without JavaScript."""
+        """Execute a direct HTTP login attempt without JavaScript."""
         effective_mode = self._check_token_mode(token_mode or self.token_mode)
         token_val: Optional[str] = None
 
@@ -68,12 +81,12 @@ class L0aBot(BaseBot):
             "password": password,
         }
 
-        # Adds the fake token to the field where the application would receive the legitimate bs_token.
+        # Fake token in the same field where the app expects the legitimate bs_token
         if effective_mode == TokenMode.FAKE:
             token_val = fake_token or self.fake_token
             payload["bs_token"] = token_val
 
-        # Without a custom User-Agent, Requests' default value is sent.
+        # No custom User-Agent: sends requests' default, just like a raw script
         headers = {"Content-Type": "application/json"}
 
         start_time = time.perf_counter()
@@ -102,7 +115,7 @@ class L0aBot(BaseBot):
                 success=is_ok,
                 status_code=response.status_code,
                 message=msg,
-                session_id=None,  # L0a never creates a legitimate session
+                session_id=None,  # L0a NEVER creates a legitimate session
                 token_mode=effective_mode,
                 token=token_val,
                 elapsed_ms=round(elapsed_ms, 2),
@@ -130,9 +143,13 @@ class L0aBot(BaseBot):
         token_mode: Optional[TokenMode] = None,
         fake_token: Optional[str] = None,
     ) -> dict[str, Any]:
-        """Direct probe against /v1/telemetry that classifies the response into `outcome`:
-        'rejected' (401/403/422, expected), 'accepted' (2xx, security failure)
-        or 'unavailable' (404, 5xx or network error).
+        """Probe the API telemetry endpoint (`/v1/telemetry`) directly.
+
+        Classifies the response into `outcome`:
+            - `rejected`: The API rejected the request (401, 403, or 422), as expected.
+            - `accepted`: The API accepted the request (2xx), indicating a security failure.
+            - `unavailable`: The API did not respond or returned 404/5xx, so rejection
+              could not be verified.
         """
         effective_mode = self._check_token_mode(token_mode or self.token_mode)
         token_val = (fake_token or self.fake_token) if effective_mode == TokenMode.FAKE else None
@@ -172,7 +189,7 @@ class L0aBot(BaseBot):
                 "response": resp_json,
             }
         except requests.RequestException as exc:
-            # Without a response, it cannot be claimed that the API rejected the request.
+            # Without a response, we cannot claim that the API rejected the request
             return {
                 "target_url": telemetry_url,
                 "status_code": 0,
@@ -185,7 +202,7 @@ class L0aBot(BaseBot):
 
     @staticmethod
     def _classify_probe_status(status_code: int) -> str:
-        """Maps the probe's HTTP code to 'rejected', 'accepted' or 'unavailable'."""
+        """Map a probe HTTP status code to `'rejected'`, `'accepted'`, or `'unavailable'`."""
         if status_code in (401, 403, 422):
             return "rejected"
         if 200 <= status_code < 300:

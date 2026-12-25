@@ -1,8 +1,4 @@
-"""L2 bot: Chromium with fingerprint patches, uniform typing and linear mouse with jitter.
-
-Applies basic evasion patches (webdriver, User-Agent, locale, window.chrome, plugins),
-types at fixed intervals and moves the mouse in a straight line with jitter to each field.
-"""
+"""Level L2 bot: fingerprint-patched Chromium with uniform typing and jittered linear mouse."""
 
 from datetime import datetime, timezone
 import time
@@ -26,9 +22,25 @@ from .patches import PATCHED_LAUNCH_ARGS, apply_fingerprint_patches, patched_con
 
 
 class L2Bot(BaseBot):
-    """L2 bot on Chromium with fingerprint patches, uniform typing (`press_sequentially`)
-    and linear mouse movement with jitter (~60 Hz).
-    If `label=True`, it labels the session through /web/botlab before the login.
+    """Level L2 bot (naive anti-detect browser with uniform typing and jittered motion).
+
+    Combines Chromium with basic fingerprint patches (`navigator.webdriver`,
+    non-headless User-Agent, locale, `window.chrome`, plugins), uniform keystroke
+    timing via `press_sequentially()`, and straight-line mouse paths with per-step
+    random jitter.
+
+    Attributes:
+        target_url: Login page or endpoint URL (e.g. `http://localhost:8080/web/login`).
+        api_url: BotShield API base URL (e.g. `http://localhost:8000/v1`).
+        browser_type: Playwright browser engine (default `chromium`).
+        headless: Whether to run without a visible window.
+        typing_delay_ms: Fixed delay between keystrokes in milliseconds.
+        jitter_px: Maximum mouse jitter amplitude in pixels.
+        step_px: Approximate distance between mouse trajectory samples in pixels.
+        step_interval_s: Sleep interval between mouse moves in seconds (~16 ms = 60 Hz).
+        patch_fingerprint: Whether to apply L2 fingerprint patches.
+        seed: Random seed for jitter and campaign delay reproducibility.
+        label: If True, labels the session via `/web/botlab` before login.
     """
 
     level = BotLevel.L2
@@ -77,25 +89,25 @@ class L2Bot(BaseBot):
         self._in_context: bool = False
 
     def _ensure_browser(self) -> Browser:
-        """Starts Playwright and the browser if they are not running."""
+        """Initialize Playwright and launch the browser if not already running."""
         if self._browser is None or not self._browser.is_connected():
             self._playwright = sync_playwright().start()
             launcher = getattr(self._playwright, self.browser_type, self._playwright.chromium)
             launch_args = PATCHED_LAUNCH_ARGS if self.patch_fingerprint else []
             self._browser = launcher.launch(headless=self.headless, args=launch_args)
-            # The modified User-Agent depends on the launched browser: it is computed once per browser.
+            # The patched User-Agent depends on the launched browser: computed once per browser
             self._context_options = patched_context_options(self._browser) if self.patch_fingerprint else {}
         return self._browser
 
     def _create_context(self, browser: Browser) -> BrowserContext:
-        """Creates a context and applies the L2 fingerprint patches."""
+        """Create a browser context and apply the L2 fingerprint patches if enabled."""
         context = browser.new_context(**self._context_options)
         if self.patch_fingerprint:
             apply_fingerprint_patches(context)
         return context
 
     def close(self) -> None:
-        """Closes the browser and the Playwright instance."""
+        """Close the browser and stop the Playwright instance."""
         if self._browser is not None:
             try:
                 self._browser.close()
@@ -120,7 +132,7 @@ class L2Bot(BaseBot):
         self.close()
 
     def _get_element_center(self, page: Page, selector: str) -> tuple[float, float]:
-        """Gets the coordinates of the centre of the given element."""
+        """Return the center coordinates of the element matching `selector`."""
         page.wait_for_selector(selector)
         box = page.locator(selector).bounding_box()
         if not box:
@@ -128,7 +140,7 @@ class L2Bot(BaseBot):
         return (box["x"] + box["width"] / 2.0, box["y"] + box["height"] / 2.0)
 
     def _move_and_click(self, page: Page, cur_pos: tuple[float, float], selector: str) -> tuple[float, float]:
-        """Moves the mouse in a straight line with jitter to the element's centre and clicks it."""
+        """Move the mouse along a jittered line to the element's center and click it."""
         target = self._get_element_center(page, selector)
         cur_pos = move_linear_with_jitter(
             page=page,
@@ -144,9 +156,7 @@ class L2Bot(BaseBot):
         return cur_pos
 
     def run_attempt(self, username: str, password: str, **kwargs) -> AttemptResult:
-        """Runs an L2 login attempt: creates a context with fingerprint patches,
-        opens the form, moves the mouse with jitter and types uniformly until submit.
-        """
+        """Run a single L2 login attempt with patched context, jittered motion, and uniform typing."""
         start_time = time.perf_counter()
         timestamp_iso = datetime.now(timezone.utc).isoformat()
 
@@ -162,25 +172,30 @@ class L2Bot(BaseBot):
             show_cursor_if_headed(context, self.headless)
             page.set_default_timeout(int(self.timeout * 1000))
 
-            # Optional labelling (bs_source=botlab:l2 cookie).
+            # 1. Optional session labeling (bs_source=botlab:l2 cookie)
             if self.label:
                 label_info = label_session(context, self.page_url, self.level.value, self.timeout)
 
+            # 2. Navigate to the page
             page.goto(self.page_url)
             page.wait_for_selector(self.user_selector)
 
+            # Initial mouse position
             cur_pos = (50.0, 50.0)
             page.mouse.move(*cur_pos)
 
+            # 3. Username: linear mouse with jitter, click, and uniform typing
             cur_pos = self._move_and_click(page, cur_pos, self.user_selector)
             page.locator(self.user_selector).press_sequentially(username, delay=self.typing_delay_ms)
 
+            # 4. Password: linear mouse with jitter, click, and uniform typing
             cur_pos = self._move_and_click(page, cur_pos, self.pass_selector)
             page.locator(self.pass_selector).press_sequentially(password, delay=self.typing_delay_ms)
 
+            # 5. Submit button
             cur_pos = self._move_and_click(page, cur_pos, self.submit_selector)
 
-            # If the API returns "block", the login request is not sent.
+            # 6. Wait for login or API block (after a block, no login request is sent)
             capture.wait_for_outcome(page, self.timeout)
 
             result = build_browser_result(
@@ -194,7 +209,7 @@ class L2Bot(BaseBot):
                 extra_raw={"label": label_info} if label_info is not None else None,
             )
             if label_info is not None and not label_info["labeled"]:
-                result.message = f"{result.message} [unlabelled session: /web/botlab HTTP {label_info['status']}]"
+                result.message = f"{result.message} [unlabeled session: /web/botlab HTTP {label_info['status']}]"
             return result
 
         except Exception as exc:
@@ -224,10 +239,7 @@ class L2Bot(BaseBot):
         delay_range: tuple[float, float] = (0.0, 0.0),
         **kwargs,
     ) -> CampaignResult:
-        """
-        Runs an optimized campaign reusing the open browser.
-        An API block counts as a failed login, not as a bot error.
-        """
+        """Run a campaign reusing a single browser instance across attempts."""
         was_open = self._browser is not None
         start_time = time.perf_counter()
         attempts: list[AttemptResult] = []

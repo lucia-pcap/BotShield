@@ -1,5 +1,5 @@
 """
-Level L2: Chromium with fingerprint patches, uniform typing and linear mouse with jitter.
+Level L2: Chromium with fingerprint patches, uniform typing, and jittered linear mouse movement.
 """
 
 from .bot import L2Bot

@@ -1,4 +1,4 @@
-"""Botlab bot registry and orchestrator (lookup, instantiation and execution)."""
+"""Bot registry and orchestration helpers for BotShield Botlab."""
 
 from typing import Any, Optional, Type
 
@@ -13,6 +13,7 @@ from .l3b.bot import L3bBot
 from .l4a.bot import L4aBot
 from .l4b.bot import L4bBot
 
+# Registry of implemented bot classes.
 _IMPLEMENTED_BOTS: dict[BotLevel, Type[BaseBot]] = {
     BotLevel.L0A: L0aBot,
     BotLevel.L0B: L0bBot,
@@ -24,6 +25,7 @@ _IMPLEMENTED_BOTS: dict[BotLevel, Type[BaseBot]] = {
     BotLevel.L4B: L4bBot,
 }
 
+# Level metadata for the BotShield bot taxonomy.
 BOT_SPECIFICATIONS: dict[BotLevel, dict[str, Any]] = {
     BotLevel.L0A: {
         "name": "Direct HTTP without JS",
@@ -39,7 +41,7 @@ BOT_SPECIFICATIONS: dict[BotLevel, dict[str, Any]] = {
     },
     BotLevel.L2: {
         "name": "Chromium fingerprint + uniform typing + jitter mouse",
-        "description": "Chromium with fingerprint patches, uniform typing and linear mouse with jitter.",
+        "description": "Chromium with fingerprint patches, uniform typing, and linear mouse movement with jitter.",
     },
     BotLevel.L3A: {
         "name": "Synthetic minimum jerk + Fitts (Training)",
@@ -47,7 +49,7 @@ BOT_SPECIFICATIONS: dict[BotLevel, dict[str, Any]] = {
     },
     BotLevel.L3B: {
         "name": "Synthetic sigma-lognormal + gamma (Held-out test)",
-        "description": "Alternative generator (sigma-lognormal; gamma typing per digraph).",
+        "description": "Alternative generator (sigma-lognormal; per-digraph gamma typing).",
     },
     BotLevel.L4A: {
         "name": "Immediate browserless forgery (inconsistent clock)",
@@ -61,12 +63,12 @@ BOT_SPECIFICATIONS: dict[BotLevel, dict[str, Any]] = {
 
 
 def register_bot_class(level: BotLevel, bot_cls: Type[BaseBot]) -> None:
-    """Registers a bot class for a given level."""
+    """Register a bot class for a given level."""
     _IMPLEMENTED_BOTS[level] = bot_cls
 
 
 def parse_level(level: str | BotLevel) -> BotLevel:
-    """Turns a string into a BotLevel instance."""
+    """Convert a string into a BotLevel instance."""
     if isinstance(level, BotLevel):
         return level
 
@@ -78,7 +80,7 @@ def parse_level(level: str | BotLevel) -> BotLevel:
 
 
 def list_levels() -> list[dict[str, Any]]:
-    """Returns every defined level with its implementation status."""
+    """Return all defined bot levels along with their implementation status."""
     levels_info = []
     for lvl, spec in BOT_SPECIFICATIONS.items():
         is_implemented = lvl in _IMPLEMENTED_BOTS
@@ -92,22 +94,26 @@ def list_levels() -> list[dict[str, Any]]:
 
 
 def get_bot(level: str | BotLevel, **kwargs) -> BaseBot:
-    """Instantiates the bot for the given level (raises ValueError or NotImplementedError if invalid/unimplemented)."""
+    """Instantiate the bot for the given level.
+
+    Raises:
+        NotImplementedError: If the level is not yet implemented.
+        ValueError: If the level does not exist in the specification.
+    """
     bot_level = parse_level(level)
     spec = BOT_SPECIFICATIONS[bot_level]
     bot_cls: Optional[Type[BaseBot]] = _IMPLEMENTED_BOTS.get(bot_level)
 
     if bot_cls is None:
         raise NotImplementedError(
-            f"Level '{bot_level.value}' ({spec['name']}) is not implemented yet. "
-            f"The incremental development policy requires implementing and verifying one level at a time."
+            f"Level '{bot_level.value}' ({spec['name']}) is not implemented yet."
         )
 
     return bot_cls(**kwargs)
 
 
 def run_bot(level: str | BotLevel, username: str, password: str, **kwargs) -> AttemptResult:
-    """Runs a single attempt with the bot of the given level."""
+    """Execute a single login attempt using the bot for the given level."""
     bot = get_bot(level, **kwargs)
     return bot.run_attempt(username, password)
 
@@ -118,6 +124,6 @@ def run_campaign(
     delay_range: tuple[float, float] = (0.0, 0.0),
     **kwargs,
 ) -> CampaignResult:
-    """Runs a credentials campaign with the bot of the given level."""
+    """Execute a multi-credential campaign using the bot for the given level."""
     bot = get_bot(level, **kwargs)
     return bot.run_campaign(credentials, delay_range=delay_range)

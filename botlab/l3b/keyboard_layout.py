@@ -9,9 +9,9 @@ SDK (`web_login/static/collector.js`) and by the feature extractor
 from typing import Optional
 
 
-# relative key coordinates in rows and columns [row, column]
+# Relative key coordinates in rows and columns [row, column]
 KEY_COORDINATES: dict[str, tuple[float, float]] = {
-    # number row (row 0)
+    # Number row (row 0)
     "`": (0.0, 0.0), "~": (0.0, 0.0),
     "1": (0.0, 1.0), "!": (0.0, 1.0),
     "2": (0.0, 2.0), "@": (0.0, 2.0),
@@ -26,7 +26,7 @@ KEY_COORDINATES: dict[str, tuple[float, float]] = {
     "-": (0.0, 11.0), "_": (0.0, 11.0),
     "=": (0.0, 12.0), "+": (0.0, 12.0),
 
-    # top qwerty row (row 1)
+    # Top QWERTY row (row 1)
     "q": (1.0, 1.5), "Q": (1.0, 1.5),
     "w": (1.0, 2.5), "W": (1.0, 2.5),
     "e": (1.0, 3.5), "E": (1.0, 3.5),
@@ -40,7 +40,7 @@ KEY_COORDINATES: dict[str, tuple[float, float]] = {
     "[": (1.0, 11.5), "{": (1.0, 11.5),
     "]": (1.0, 12.5), "}": (1.0, 12.5),
 
-    # middle asdf row (row 2)
+    # Middle ASDF row (row 2)
     "a": (2.0, 1.7), "A": (2.0, 1.7),
     "s": (2.0, 2.7), "S": (2.0, 2.7),
     "d": (2.0, 3.7), "D": (2.0, 3.7),
@@ -53,7 +53,7 @@ KEY_COORDINATES: dict[str, tuple[float, float]] = {
     ";": (2.0, 10.7), ":": (2.0, 10.7),
     "'": (2.0, 11.7), '"': (2.0, 11.7),
 
-    # bottom zxcv row (row 3)
+    # Bottom ZXCV row (row 3)
     "z": (3.0, 2.2), "Z": (3.0, 2.2),
     "x": (3.0, 3.2), "X": (3.0, 3.2),
     "c": (3.0, 4.2), "C": (3.0, 4.2),
@@ -65,16 +65,22 @@ KEY_COORDINATES: dict[str, tuple[float, float]] = {
     ".": (3.0, 10.2), ">": (3.0, 10.2),
     "/": (3.0, 11.2), "?": (3.0, 11.2),
 
-    # space bar (row 4)
+    # Space bar (row 4)
     " ": (4.0, 5.0),
 }
 
 
 def calculate_digram_distance(char1: Optional[str], char2: str) -> int:
     """
-    QWERTY physical distance category between `char1` and `char2`:
-    0 (same key), 1 (maxDiff <= 1.5), 2 (maxDiff <= 3.0), 3 (maxDiff > 3.0).
-    Returns 2 if `char1` is None or a key is not in the map.
+    Computes the physical keyboard distance category between two consecutive characters.
+
+    Categories according to the BotShield specification:
+        0: Same key (zero distance).
+        1: Adjacent or nearby keys (maxDiff <= 1.5).
+        2: Medium distance (maxDiff <= 3.0).
+        3: Distant keys (maxDiff > 3.0, hand switch or extremes).
+
+    If char1 is None (first key) or either key is not in the map, returns 2 (medium distance).
     """
     if char1 is None:
         return 2
