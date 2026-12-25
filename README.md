@@ -57,7 +57,7 @@ Minimum-jerk mouse paths governed by Fitts's law with lognormal typing (`L3a`, u
 
 #### L4 — Forged telemetry
 
-No browser at all: forged telemetry sent immediately (`L4a`), or timed realistically against the actual page layout (`L4b`, held out for evaluation).
+Browserless attacks over HTTP: forged telemetry sent immediately (`L4a`), or timed realistically against the actual page layout after a one-time measurement (`L4b`, held out for evaluation).
 
 <a href="media/L4.mp4"><img src="media/L4.webp" alt="L4 — Forged telemetry bot attack demo" width="100%"></a>
 
@@ -85,7 +85,7 @@ Open the login page and sign in with `demo` / `1234`. Depending on the decision,
 
 ### 2. Attack it with the bots
 
-The browserless levels (`L0a`, `L0b`, `L4a`, and `L4b`) only require Python. Running `setup.sh` also installs the Playwright browsers needed for `L1`–`L3`.
+Running `setup.sh` sets up the virtual environment, installs the Python dependencies, and downloads the Playwright browsers used by `L1`–`L3`.
 
 The easiest way to launch attacks, tweak bot parameters, and inspect results live is through the **BotLab web dashboard**:
 
