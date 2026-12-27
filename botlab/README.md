@@ -184,6 +184,46 @@ Each variant lives in its own package so it can be inspected or modified indepen
   2. **Consistent clock**: builds the full JSON report first (using the `L3b` model by default), requests `init_token`, and **waits in real time for the declared duration** before submitting the telemetry to the API.
 - **Files**: `layout.py` measures and caches real DOM element positions (with fallback coordinates if the page cannot be loaded); `forge.py` builds the telemetry payload over those coordinates (using the `L3b` generator by default, or `L3a` if configured); `bot.py` synchronizes token issuance, real-time waiting, and login submission.
 
+### 4.9 Demo videos
+
+`botlab/` tests the demo login page against bots of increasing sophistication, ranging from plain HTTP requests to forged telemetry designed to mimic human behavior.
+
+#### L0 — Plain HTTP requests
+
+Sends requests with no JavaScript and a missing or fake token (`L0a`), or uses a real token with empty or constant-interval telemetry (`L0b`).
+
+<a href="../media/L0.mp4"><img src="../media/L0.webp" alt="L0 — Plain HTTP bot attack demo" width="100%"></a>
+
+#### L1 — Default Playwright
+
+Standard Playwright automation driving Chromium.
+
+<a href="../media/L1.mp4"><img src="../media/L1.webp" alt="L1 — Default Playwright bot attack demo" width="100%"></a>
+
+#### L2 — Patched fingerprint and jitter
+
+Patched browser fingerprint with uniform typing intervals and jittery, straight-line mouse movements.
+
+<a href="../media/L2.mp4"><img src="../media/L2.webp" alt="L2 — Patched fingerprint bot attack demo" width="100%"></a>
+
+#### L3 — Synthetic human behavior
+
+Minimum-jerk mouse paths governed by Fitts's law with lognormal typing (`L3a`, used for training), and sigma-lognormal mouse paths with gamma-distributed typing (`L3b`, held out for evaluation).
+
+**L3 ×1.0**
+
+<a href="../media/L3-1.0.mp4"><img src="../media/L3-1.0.webp" alt="L3 ×1.0 — Synthetic human bot attack demo" width="100%"></a>
+
+**L3 ×0.6 (slower)**
+
+<a href="../media/L3-0.6.mp4"><img src="../media/L3-0.6.webp" alt="L3 ×0.6 — Slower synthetic human bot attack demo" width="100%"></a>
+
+#### L4 — Forged telemetry
+
+Browserless attacks over HTTP: forged telemetry sent immediately (`L4a`), or timed realistically against the actual page layout after a one-time measurement (`L4b`, held out for evaluation).
+
+<a href="../media/L4.mp4"><img src="../media/L4.webp" alt="L4 — Forged telemetry bot attack demo" width="100%"></a>
+
 ---
 
 ## 5. Web dashboard: Command Center (`dashboard/`)

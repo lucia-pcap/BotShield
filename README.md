@@ -1,12 +1,32 @@
-# BotShield
-
 <div align="center">
+
+<img src="media/logo-small.webp" alt="BotShield logo" width="200">
+
+<h1>BotShield</h1>
 
 <p><strong>Bot detection for login forms based on user telemetry</strong></p>
 
-<img src="media/Logo.png" alt="BotShield logo" width="260">
+<p>
+  <img src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white" alt="scikit-learn">
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB" alt="React">
+  <img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" alt="Docker">
+</p>
+
+<p>
+  <a href="#demo">Demo</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#team">Team</a>
+</p>
 
 </div>
+
+---
 
 BotShield protects login forms against **credential stuffing**, where automated scripts test leaked username and password pairs at scale. A lightweight JavaScript SDK records *how* a user fills in the form—keystroke timing, mouse movement, and clicks—never the text they type. When the form is submitted, the BotShield API scores the interaction using a machine-learning model, runs a set of security checks, and returns one of four decisions:
 
@@ -21,52 +41,66 @@ The decision is embedded in a signed, single-use token that the site's backend v
 
 ## Demo
 
-### BotShield vs. eight bots
+A browser bot with synthetic human mouse movements and typing (level `L3`) tries to log in, and BotShield blocks it:
 
-`botlab/` tests the demo login page against bots of increasing sophistication, ranging from plain HTTP requests to forged telemetry designed to mimic human behaviour.
+<a href="media/L3-1.0.mp4"><img src="media/L3-1.0.webp" alt="L3 — Synthetic human bot blocked by BotShield" width="100%"></a>
 
-#### L0 — Plain HTTP requests
+<p align="center">
+  <strong><a href="botlab/README.md#49-demo-videos">▶ Watch BotShield against all eight bots (L0–L4)</a></strong>
+</p>
 
-Sends requests with no JavaScript and a missing or fake token (`L0a`), or uses a real token with empty or constant-interval telemetry (`L0b`).
+## Features
 
-<a href="media/L0.mp4"><img src="media/L0.webp" alt="L0 — Plain HTTP bot attack demo" width="100%"></a>
+- **Privacy-first SDK** — `collector.js` records keystroke timings, mouse paths, and clicks, but never the characters typed.
+- **Machine-learning scoring** — a Random Forest over 41 behavioural features, with a per-session explanation of every decision.
+- **Secure API** — signed single-use JWT tokens, rate limiting, API keys, strict payload validation, and quiet responses that give attackers nothing to tune against.
+- **Decision console** — a React dashboard listing every evaluation with its decision, trust score, and the reasons behind it.
+- **BotLab** — eight attack bots across five levels (`L0`–`L4`), from plain HTTP to forged human telemetry, with a CLI and a web dashboard.
+- **Automated deployment** — Docker images built in CI, Traefik, PostgreSQL, and Ansible playbooks.
 
-#### L1 — Default Playwright
+## How it works
 
-Standard Playwright automation driving Chromium.
+```mermaid
+sequenceDiagram
+    participant B as Browser + SDK
+    participant A as BotShield API
+    participant S as Site backend
+    B->>A: GET /v1/init
+    A-->>B: init_token (single-use)
+    Note over B: User fills in the form<br/>(keystrokes, mouse, clicks)
+    B->>A: POST /v1/telemetry
+    Note over A: Validate · ML score · consistency checks
+    A-->>B: bs_token (signed decision)
+    B->>S: Login form + bs_token
+    S->>A: POST /v1/verify (API key)
+    A-->>S: allow · verify · block · abstain
+```
 
-<a href="media/L1.mp4"><img src="media/L1.webp" alt="L1 — Default Playwright bot attack demo" width="100%"></a>
+1. When the page loads, the SDK requests a single-use `init_token` from the API.
+2. As the user fills in the form, the SDK records keystroke timings, mouse movement, and clicks. For the password field, it only records key timings—never the characters typed or keyboard distances.
+3. On submit, the SDK sends the telemetry to `/v1/telemetry`. The API validates the payload, scores it with a Random Forest model across 41 behavioural features, checks for browser inconsistencies, and returns the decision inside a signed `bs_token`.
+4. The site's backend verifies the `bs_token` server-to-server via `/v1/verify` using its API key and acts on the returned decision. The browser never sees the underlying score or the reasons behind it.
 
-#### L2 — Patched fingerprint &amp; jitter
+### Results
 
-Patched browser fingerprint with uniform typing intervals and jittery, straight-line mouse movements.
+Evaluated with leave-one-person-out cross-validation on 73 real human sessions from 13 people plus bot sessions from BotLab (see the [ML README](ml/README.md#6-evaluation) for details):
 
-<a href="media/L2.mp4"><img src="media/L2.webp" alt="L2 — Patched fingerprint bot attack demo" width="100%"></a>
+| Metric | Value |
+|---|---|
+| Human sessions that pass without a CAPTCHA | 97.1 % |
+| Human sessions blocked | 0 % |
+| Known bots detected (`verify` or `block`) | 100 % |
+| Held-out bots (`L3b`, `L4b`) detected | 100 % |
 
-#### L3 — Synthetic human behaviour
+> [!NOTE]
+> Read these results with caution: 73 sessions from 13 people is a small sample, and the bots come from the same lab that designed the detector.
 
-Minimum-jerk mouse paths governed by Fitts's law with lognormal typing (`L3a`, used for training), and sigma-lognormal mouse paths with gamma-distributed typing (`L3b`, held out for evaluation).
+## Quick start
 
-**L3 ×1.0**
-
-<a href="media/L3-1.0.mp4"><img src="media/L3-1.0.webp" alt="L3 ×1.0 — Synthetic human bot attack demo" width="100%"></a>
-
-**L3 ×0.6 (slower)**
-
-<a href="media/L3-0.6.mp4"><img src="media/L3-0.6.webp" alt="L3 ×0.6 — Slower synthetic human bot attack demo" width="100%"></a>
-
-#### L4 — Forged telemetry
-
-Browserless attacks over HTTP: forged telemetry sent immediately (`L4a`), or timed realistically against the actual page layout after a one-time measurement (`L4b`, held out for evaluation).
-
-<a href="media/L4.mp4"><img src="media/L4.webp" alt="L4 — Forged telemetry bot attack demo" width="100%"></a>
-
-## Run it locally
-
-All you need is Docker with Compose. Everything runs locally on `localhost`, and nothing is exposed outside your machine.
+All you need is Docker with Compose (plus Python 3.10 or later to run the bots in step 2). Everything runs locally on `localhost`, and nothing is exposed outside your machine.
 
 ```bash
-git clone <this-repo> botshield && cd botshield
+git clone https://github.com/lucia-pcap/BotShield.git botshield && cd botshield
 export CONSOLE_API_KEY="$(openssl rand -hex 32)"
 docker compose -p botshield -f api/compose.test.yaml up -d --build
 ```
@@ -85,7 +119,7 @@ Open the login page and sign in with `demo` / `1234`. Depending on the decision,
 
 ### 2. Attack it with the bots
 
-Running `setup.sh` sets up the virtual environment, installs the Python dependencies, and downloads the Playwright browsers used by `L1`–`L3`.
+This step requires Python 3.10 or later. Running `setup.sh` sets up the virtual environment, installs the Python dependencies, and downloads the Playwright browsers used by `L1`–`L3`.
 
 The easiest way to launch attacks, tweak bot parameters, and inspect results live is through the **BotLab web dashboard**:
 
@@ -130,14 +164,7 @@ Stop the stack and remove the local database volume:
 docker compose -p botshield -f api/compose.test.yaml down -v
 ```
 
-## How it works
-
-1. When the page loads, the SDK requests a single-use `init_token` from the API.
-2. As the user fills in the form, the SDK records keystroke timings, mouse movement, and clicks. For the password field, it only records key timings—never the characters typed or keyboard distances.
-3. On submit, the SDK sends the telemetry to `/v1/telemetry`. The API validates the payload, scores it with a Random Forest model across 41 behavioural features, checks for browser inconsistencies, and returns the decision inside a signed `bs_token`.
-4. The site's backend verifies the `bs_token` server-to-server via `/v1/verify` using its API key and acts on the returned decision. The browser never sees the underlying score or the reasons behind it.
-
-## Repository layout
+## Documentation
 
 ```text
 .
@@ -167,7 +194,12 @@ Each component has its own README with further details:
 
 ## Built with
 
-Python · FastAPI · Pydantic · PyJWT · scikit-learn · PostgreSQL · JavaScript · React · TypeScript · Vite · Playwright · Docker · Traefik · Ansible · Tailscale · GitHub Actions · Cloudflare Turnstile
+| Area | Technologies |
+|---|---|
+| Backend and ML | ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![Pydantic](https://img.shields.io/badge/Pydantic-E92063?logo=pydantic&logoColor=white) ![PyJWT](https://img.shields.io/badge/PyJWT-000000?logo=jsonwebtokens&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) |
+| Frontend and SDK | ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB) ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white) |
+| Bots and CAPTCHA | ![Playwright](media/playwright-badge.svg) ![Cloudflare Turnstile](https://img.shields.io/badge/Cloudflare%20Turnstile-F38020?logo=cloudflare&logoColor=white) |
+| Infrastructure and CI | ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white) ![Traefik](https://img.shields.io/badge/Traefik-24A1C1?logo=traefikproxy&logoColor=white) ![Ansible](https://img.shields.io/badge/Ansible-EE0000?logo=ansible&logoColor=white) ![Tailscale](https://img.shields.io/badge/Tailscale-242424?logo=tailscale&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white) |
 
 ## Team
 

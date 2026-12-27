@@ -1,10 +1,12 @@
-# BotShield API
+# BotShield — `API`
 
 The main BotShield API, built with FastAPI. It receives the telemetry the SDK sends from the browser, estimates how likely it is that the user is a bot, makes a decision and hands it, signed, to the client application's backend.
 
+To just start it and try it, go straight to [Usage](#9-usage).
+
 ## Contents
 
-1. [How it is built](#1-how-it-is-built)
+1. [What it is](#1-what-it-is)
 2. [Request flow](#2-request-flow)
 3. [Endpoints](#3-endpoints)
 4. [What happens in `/v1/telemetry`](#4-what-happens-in-v1telemetry)
@@ -13,8 +15,9 @@ The main BotShield API, built with FastAPI. It receives the telemetry the SDK se
 7. [Structure](#7-structure)
 8. [Configuration](#8-configuration)
 9. [Usage](#9-usage)
+10. [Limitations](#10-limitations)
 
-## 1. How it is built
+## 1. What it is
 
 The API is a **FastAPI** application written in Python 3.13. It is organised in layers, each in its own folder:
 
@@ -59,20 +62,35 @@ On the servers, Traefik exposes every route under the `/api` prefix (for example
 
 | Code | When |
 |---|---|
-| `401` | The `init_token` or the `bs_token` is invalid, expired or already used, or the API key is wrong. The message is always the same, so an attacker cannot tell what failed |
+| `401` | The `init_token` or the `bs_token` is invalid, expired or already used, or the API key is wrong. The message only says which credential was rejected, never why, so an attacker cannot tell an expired token from a forged or reused one |
 | `422` | The body is not JSON or does not have the shape the SDK sends |
 | `429` | Too many requests. The `Retry-After` header says how many seconds to wait |
 | `503` | The decision could not be stored in the database, or the console is not configured |
 
-**Example: the client backend verifies a login**
+**Example: a full round trip**
+
+With the [local environment](#91-full-environment-with-docker) running, these are the three calls of a login. In a real one, the SDK makes the first two and the client backend the third.
 
 ```bash
+# 1. The SDK asks for an init_token
+curl http://localhost:8000/v1/init
+# {"init_token": "eyJ...", "expires_in": 600}
+
+# 2. The SDK sends the telemetry (here, the minimum valid JSON, with no keystrokes)
+curl -X POST http://localhost:8000/v1/telemetry \
+  -H "Content-Type: application/json" \
+  -d '{"v": 1, "sid": "example", "init_token": "<init_token from step 1>"}'
+# {"sid": "example", "decision": "abstain", "bs_token": "eyJ..."}
+
+# 3. The client backend verifies the login
 curl -X POST http://localhost:8000/v1/verify \
   -H "X-API-Key: dev-only-api-key" \
   -H "Content-Type: application/json" \
-  -d '{"bs_token": "<token received from the browser>"}'
-# {"sid": "...", "decision": "allow"}
+  -d '{"bs_token": "<bs_token from step 2>"}'
+# {"sid": "example", "decision": "abstain"}
 ```
+
+The decision is `abstain` because there are no keystrokes to judge. Repeating step 2 or 3 with the same token returns `401`, since each token works only once. The full telemetry format is in [`models/telemetry.py`](models/telemetry.py).
 
 With the API running, the interactive docs for every endpoint are at <http://localhost:8000/docs>.
 
@@ -176,7 +194,10 @@ Every variable is read from the environment in [`config.py`](config.py). The def
 | `CLIENT_API_KEYS` | Client backend keys, comma-separated | `dev-only-api-key` |
 | `CONSOLE_API_KEY` | Console key. If empty, the console answers `503` | Empty |
 | `CORS_ORIGINS` | Sites allowed to call the API from the browser | `http://localhost:8080` |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` | PostgreSQL connection | `5432`, `botshield`, `bs` |
+| `DB_HOST` | PostgreSQL host. If empty, decisions cannot be stored and `/v1/telemetry` answers `503` | Empty |
+| `DB_PORT` | PostgreSQL port | `5432` |
+| `DB_NAME` | Database name | `botshield` |
+| `DB_USER` | PostgreSQL user | `bs` |
 | `DB_PASSWORD` | PostgreSQL password. In Docker it is read from the `db_password` secret | Empty |
 | `MODEL_PATH` | Trained model file | `ml/artifacts/model.joblib` |
 
@@ -185,7 +206,9 @@ Every variable is read from the environment in [`config.py`](config.py). The def
 
 ## 9. Usage
 
-**Full environment with Docker** (from the repository root):
+### 9.1 Full environment with Docker
+
+From the repository root:
 
 ```bash
 export CONSOLE_API_KEY="$(openssl rand -hex 32)"
@@ -195,7 +218,9 @@ curl http://localhost:8000/healthz      # {"status":"ok"}
 
 It starts PostgreSQL, the API (port 8000), the demo site (port 8080) and the console (port 8090).
 
-**Only the API, without Docker** (from `api/`). A database must be running, because `/v1/telemetry` answers `503` when it cannot store the decision:
+### 9.2 Only the API, without Docker
+
+From `api/`, with Python 3.13. A database must be running, because `/v1/telemetry` answers `503` when it cannot store the decision:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -205,11 +230,19 @@ PYTHONPATH=../packages DB_HOST=127.0.0.1 DB_PASSWORD=<password> uvicorn main:app
 
 `PYTHONPATH` is needed because the API imports `hg_features` to compute the model features.
 
-**Tests** (from `api/`):
+### 9.3 Tests
+
+From `api/`, with the virtual environment from 9.2 active:
 
 ```bash
 pip install pytest
 pytest                  # pytest.ini already adds ../packages to the import path
 ```
 
-There are 183 tests covering the tokens, single use, rate limiting, consistency, the decision engine, the model, the endpoints and the database storage. They do not need a real database.
+The tests cover the tokens, single use, rate limiting, consistency, the decision engine, the model, the endpoints and the database storage. They do not need a real database.
+
+## 10. Limitations
+
+- **State in memory.** The ids of the used tokens (`store.py`) and the rate limiting counters (`context/ratelimit.py`) live in the memory of the process. They are lost on restart, so a token that was already used and has not expired would be accepted again.
+- **A single process.** That memory is not shared, so running several workers or replicas would break the single-use guarantee and multiply the limits. Scaling out needs a shared store, such as Redis.
+- **Provisional thresholds.** The 0.3 and 0.7 limits of the decision engine are fixed in the code and are not configurable from the environment.
